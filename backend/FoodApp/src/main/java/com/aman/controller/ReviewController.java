@@ -1,5 +1,6 @@
 package com.aman.controller;
 
+import com.aman.config.AccessControl;
 import com.aman.model.Review;
 import com.aman.repository.ReviewRepository;
 import jakarta.validation.Valid;
@@ -19,8 +20,14 @@ public class ReviewController {
     @Autowired
     private ReviewRepository reviewRepository;
 
+    @Autowired
+    private AccessControl access;
+
     @PostMapping("/add")
     public ResponseEntity<Review> addReview(@Valid @RequestBody Review review) {
+        // SECURITY: reviews are always attributed to the caller, never a client-supplied name
+        review.setId(null);
+        review.setUname(access.currentUser());
         Review saved = reviewRepository.save(review);
         return new ResponseEntity<>(saved, HttpStatus.CREATED);
     }

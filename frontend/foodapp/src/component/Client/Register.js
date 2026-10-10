@@ -8,10 +8,10 @@ import RegisterDesktop from './auth/RegisterDesktop';
 function Register() {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
-    fullName: "Aman Verma",
-    phoneNumber: "98765 43210",
-    emailAddress: "aman.verma@domain.com",
-    password: "mastersecretpass"
+    fullName: "",
+    phoneNumber: "",
+    emailAddress: "",
+    password: ""
   });
 
   // Responsive Breakpoint check matching Home.js (1024px)

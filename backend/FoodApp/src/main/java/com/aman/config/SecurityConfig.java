@@ -54,8 +54,13 @@ public class SecurityConfig {
 
             // ── ROUTE AUTHORISATION ───────────────────────────────────────────────
             .authorizeHttpRequests(auth -> {
+                // Account endpoints — must be logged in (ownership is checked in RegisterController)
+                auth.requestMatchers("/register/profile/**", "/register/change-password/**").authenticated();
+
                 // Public endpoints
                 auth.requestMatchers("/register/**").permitAll();
+                // Audio upload costs money (Gemini/OpenAI transcription) — login required. Text matching stays public.
+                auth.requestMatchers("/api/voice-order").authenticated();
                 auth.requestMatchers("/api/voice-order/**").permitAll();
                 auth.requestMatchers("/reviews/food/**").permitAll();
                 auth.requestMatchers("/api/restaurants/**").permitAll();
@@ -63,13 +68,13 @@ public class SecurityConfig {
 
                 // Admin & Merchant endpoints
                 auth.requestMatchers("/coupons/admin/**").hasAnyRole("ADMIN", "MERCHANT");
-                auth.requestMatchers("/food/add", "/food/del/**", "/food/upd/**").hasAnyRole("ADMIN", "MERCHANT");
+                auth.requestMatchers("/food/add", "/food/del/**", "/food/upd/**", "/food/stock/**").hasAnyRole("ADMIN", "MERCHANT");
                 auth.requestMatchers("/food/**").permitAll();
                 auth.requestMatchers("/orders/all").hasAnyRole("ADMIN", "MERCHANT");
                 auth.requestMatchers("/order-dtls/all", "/order-dtls/status/**").hasAnyRole("ADMIN", "MERCHANT");
 
                 // Driver endpoints
-                auth.requestMatchers("/order-dtls/driver/**").hasAnyRole("ADMIN", "MERCHANT", "DRIVER");
+                auth.requestMatchers("/order-dtls/driver/**").hasAnyRole("ADMIN", "DRIVER");
 
                 // Medium #10 — Swagger only accessible when SWAGGER_ENABLED=true env var is set
                 if (swaggerEnabled) {

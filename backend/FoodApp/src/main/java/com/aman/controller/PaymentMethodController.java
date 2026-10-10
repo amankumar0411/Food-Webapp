@@ -1,10 +1,13 @@
 package com.aman.controller;
 
+import com.aman.config.AccessControl;
 import com.aman.model.PaymentMethod;
 import com.aman.service.PaymentMethodService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
@@ -16,22 +19,29 @@ public class PaymentMethodController {
     @Autowired
     private PaymentMethodService paymentMethodService;
 
+    @Autowired
+    private AccessControl access;
+
     @GetMapping("/{uname}")
     public List<PaymentMethod> getPaymentMethods(@PathVariable String uname) {
+        access.requireSelfOrAdmin(uname);
         return paymentMethodService.getPaymentMethods(uname);
     }
 
     @PostMapping
     public PaymentMethod addPaymentMethod(@RequestBody PaymentMethod paymentMethod) {
+        // SECURITY: the owner is always the caller, never a client-supplied uname
+        paymentMethod.setId(null);
+        paymentMethod.setUname(access.currentUser());
         return paymentMethodService.addPaymentMethod(paymentMethod);
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deletePaymentMethod(@PathVariable Long id) {
-        boolean deleted = paymentMethodService.deletePaymentMethod(id);
-        if (deleted) {
-            return ResponseEntity.ok(Map.of("message", "Payment method deleted"));
-        }
-        return ResponseEntity.notFound().build();
+        PaymentMethod existing = paymentMethodService.getById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment method not found"));
+        access.requireSelfOrAdmin(existing.getUname());
+        paymentMethodService.deletePaymentMethod(id);
+        return ResponseEntity.ok(Map.of("message", "Payment method deleted"));
     }
 }

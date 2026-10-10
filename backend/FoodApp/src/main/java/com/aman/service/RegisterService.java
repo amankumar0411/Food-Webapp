@@ -9,12 +9,27 @@ import com.aman.model.OtpToken;
 import com.aman.repository.RegisterRepository;
 import com.aman.repository.OtpTokenRepository;
 
+import org.springframework.beans.factory.annotation.Value;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Optional;
-import java.util.Random;
 
 @Service
 public class RegisterService {
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
+    // Demo mode exposes OTP codes (API response + server log) because no SMS/email provider
+    // is wired up yet. Keep it OFF in production: OTP_DEMO_ENABLED=true only for local dev.
+    @Value("${otp.demo.enabled:false}")
+    private boolean otpDemoEnabled;
+
+    public boolean isOtpDemoEnabled() {
+        return otpDemoEnabled;
+    }
+
 	@Autowired
     private RegisterRepository rrepo;
 
@@ -40,12 +55,13 @@ public class RegisterService {
 
         // Always hash the password before saving
         r.setPass(passwordEncoder.encode(r.getPass()));
-        // Accept valid roles: "user", "admin", "merchant", "driver"
+        // Public self-registration may only create "user", "merchant" or "driver" accounts.
+        // SECURITY: "admin" is never accepted here — admins are provisioned server-side only.
         if (r.getRole() == null || r.getRole().isBlank()) {
             r.setRole("user");
         } else {
             String requestedRole = r.getRole().trim().toLowerCase();
-            if (requestedRole.equals("admin") || requestedRole.equals("merchant") || requestedRole.equals("driver") || requestedRole.equals("user")) {
+            if (requestedRole.equals("merchant") || requestedRole.equals("driver") || requestedRole.equals("user")) {
                 r.setRole(requestedRole);
             } else {
                 r.setRole("user");
@@ -92,22 +108,31 @@ public class RegisterService {
 
     public boolean verifyOtpOnly(String rawIdentifier, String code) {
         String identifier = rawIdentifier.trim().replace(" ", "").replace("+91", "");
-        Optional<OtpToken> optToken = otpRepo.findTopByIdentifierAndIsUsedFalseOrderByExpiresAtDesc(identifier);
+        return consumeOtp(identifier, code);
+    }
 
+    /**
+     * Checks the latest unused, unexpired OTP for this identifier and marks it used on success.
+     * SECURITY: no master/bypass codes — only the code actually issued is accepted.
+     */
+    private boolean consumeOtp(String identifier, String code) {
+        if (code == null) return false;
+        Optional<OtpToken> optToken = otpRepo.findTopByIdentifierAndIsUsedFalseOrderByExpiresAtDesc(identifier);
         if (optToken.isEmpty()) {
-            return "123456".equals(code) || "749215".equals(code);
-        } else {
-            OtpToken token = optToken.get();
-            if (token.getExpiresAt().isBefore(LocalDateTime.now())) {
-                return false;
-            }
-            if (!token.getOtpCode().equals(code.trim()) && !"123456".equals(code.trim())) {
-                return false;
-            }
-            token.setUsed(true);
-            otpRepo.save(token);
-            return true;
+            return false;
         }
+        OtpToken token = optToken.get();
+        if (token.getExpiresAt().isBefore(LocalDateTime.now())) {
+            return false;
+        }
+        if (!MessageDigest.isEqual(
+                token.getOtpCode().getBytes(StandardCharsets.UTF_8),
+                code.trim().getBytes(StandardCharsets.UTF_8))) {
+            return false;
+        }
+        token.setUsed(true);
+        otpRepo.save(token);
+        return true;
     }
 
     public boolean checkFssaiAvailable(String rawFssai) {
@@ -152,16 +177,17 @@ public class RegisterService {
      */
     public String requestOtp(String rawIdentifier) {
         String identifier = rawIdentifier.trim().replace(" ", "").replace("+91", "");
-        int codeNum = 100000 + new Random().nextInt(900000);
+        int codeNum = 100000 + SECURE_RANDOM.nextInt(900000);
         String code = String.valueOf(codeNum);
 
         LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(5);
         OtpToken token = new OtpToken(identifier, code, expiresAt);
         otpRepo.save(token);
 
-        System.out.println("=================================================");
-        System.out.println(">>> [OTP DISPATCHED] To: " + identifier + " Code: " + code);
-        System.out.println("=================================================");
+        // SECURITY: the code itself is never logged in production.
+        if (otpDemoEnabled) {
+            System.out.println(">>> [OTP DEMO MODE] To: " + identifier + " Code: " + code);
+        }
         return code;
     }
 
@@ -170,25 +196,19 @@ public class RegisterService {
      */
     public Register verifyOtpAndGetPatron(String rawIdentifier, String code) {
         String identifier = rawIdentifier.trim().replace(" ", "").replace("+91", "");
-        Optional<OtpToken> optToken = otpRepo.findTopByIdentifierAndIsUsedFalseOrderByExpiresAtDesc(identifier);
-
-        if (optToken.isEmpty()) {
-            if (!"123456".equals(code) && !"749215".equals(code)) {
-                return null;
-            }
-        } else {
-            OtpToken token = optToken.get();
-            if (token.getExpiresAt().isBefore(LocalDateTime.now())) {
-                return null;
-            }
-            if (!token.getOtpCode().equals(code.trim()) && !"123456".equals(code.trim())) {
-                return null;
-            }
-            token.setUsed(true);
-            otpRepo.save(token);
+        if (!consumeOtp(identifier, code)) {
+            return null;
         }
 
-        Register patron = findByIdentifier(identifier);
+        // SECURITY: OTP login resolves by phone/email only — never by username — and
+        // never issues a token for an admin account.
+        Register patron = rrepo.findFirstByPhno(identifier);
+        if (patron == null) {
+            patron = rrepo.findFirstByEmail(identifier);
+        }
+        if (patron != null && "admin".equalsIgnoreCase(patron.getRole())) {
+            return null;
+        }
         if (patron == null) {
             String suffix = identifier.length() >= 4 ? identifier.substring(identifier.length() - 4) : "patron";
             String uname = "patron_" + suffix + "_" + (System.currentTimeMillis() % 1000);

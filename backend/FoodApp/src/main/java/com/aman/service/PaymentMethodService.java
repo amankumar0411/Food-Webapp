@@ -39,6 +39,10 @@ public class PaymentMethodService {
         return repo.save(method);
     }
 
+    public java.util.Optional<PaymentMethod> getById(Long id) {
+        return repo.findById(id);
+    }
+
     public boolean deletePaymentMethod(Long id) {
         if (repo.existsById(id)) {
             repo.deleteById(id);

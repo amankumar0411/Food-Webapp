@@ -55,6 +55,10 @@ public class AddressService {
         return target;
     }
 
+    public java.util.Optional<Address> getById(Long id) {
+        return repo.findById(id);
+    }
+
     public boolean deleteAddress(Long id) {
         if (repo.existsById(id)) {
             repo.deleteById(id);

@@ -15,6 +15,7 @@ import com.aman.model.Register;
 import com.aman.service.RegisterService;
 import com.aman.config.LoginAttemptService;
 import jakarta.validation.Valid;
+import org.springframework.security.core.Authentication;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -32,6 +33,48 @@ public class RegisterController {
     @Autowired
     private LoginAttemptService loginAttemptService;
 
+    @Autowired
+    private com.aman.config.RateLimiter rateLimiter;
+
+    // Number of trusted reverse proxies in front of the app (each appends one entry to X-Forwarded-For).
+    // Render = 1 by default. Entries further LEFT than that are client-supplied and can be forged.
+    @org.springframework.beans.factory.annotation.Value("${rate.limit.proxy-hops:1}")
+    private int proxyHops;
+
+    private static final long WINDOW_SECONDS = 15 * 60L;
+    private static final int LOGIN_ACCOUNT_MAX_FAILURES = 10;
+    private static final int OTP_REQUEST_MAX_PER_IDENTIFIER = 5;
+    private static final int OTP_REQUEST_MAX_PER_IP = 20;
+    private static final int OTP_VERIFY_MAX_FAILURES = 5;
+
+    /**
+     * Client IP for rate limiting. SECURITY: never trust the first X-Forwarded-For entry — a client
+     * can send any value there. Count {@code proxyHops} entries from the RIGHT, which is the address
+     * our own proxy actually saw.
+     */
+    private String clientIp(HttpServletRequest request) {
+        String xff = request.getHeader("X-Forwarded-For");
+        if (xff != null && !xff.isBlank()) {
+            String[] parts = xff.split(",");
+            int idx = parts.length - Math.max(1, proxyHops);
+            if (idx >= 0 && !parts[idx].isBlank()) {
+                return parts[idx].trim();
+            }
+        }
+        return request.getRemoteAddr();
+    }
+
+    private static String normalizeIdentifier(String raw) {
+        return raw == null ? "" : raw.trim().replace(" ", "").replace("+91", "").toLowerCase();
+    }
+
+    private ResponseEntity<Map<String, String>> tooManyRequests(String key, String message) {
+        long retryAfter = Math.max(1, rateLimiter.retryAfterSeconds(key));
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", String.valueOf(retryAfter))
+                .body(Map.of("error", message + " Try again in " + (retryAfter / 60 + 1) + " minute(s)."));
+    }
+
     // ── REGISTRATION ──────────────────────────────────────────────────────────
     @PostMapping("/add")
     public ResponseEntity<?> registerUser(@Valid @RequestBody Register reg) {
@@ -45,17 +88,31 @@ public class RegisterController {
 
     // ── OTP ENDPOINTS ─────────────────────────────────────────────────────────
     @PostMapping("/otp/request")
-    public ResponseEntity<?> requestOtp(@RequestBody Map<String, String> payload) {
+    public ResponseEntity<?> requestOtp(@RequestBody Map<String, String> payload, HttpServletRequest request) {
         String identifier = payload.get("identifier");
         if (identifier == null || identifier.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Phone number or email required"));
         }
+        // Limits per target (stops SMS/email bombing one victim) and per IP (stops mass sending)
+        String idKey = "otp-request:" + normalizeIdentifier(identifier);
+        String ipKey = "otp-request-ip:" + clientIp(request);
+        if (rateLimiter.isLimited(idKey, OTP_REQUEST_MAX_PER_IDENTIFIER)) {
+            return tooManyRequests(idKey, "Too many verification codes requested.");
+        }
+        if (rateLimiter.isLimited(ipKey, OTP_REQUEST_MAX_PER_IP)) {
+            return tooManyRequests(ipKey, "Too many verification codes requested.");
+        }
+        rateLimiter.hit(idKey, WINDOW_SECONDS);
+        rateLimiter.hit(ipKey, WINDOW_SECONDS);
         String code = rservice.requestOtp(identifier);
-        return ResponseEntity.ok(Map.of(
-            "message", "Verification code dispatched successfully",
-            "identifier", identifier,
-            "demoOtp", code // For easy local developer testing
-        ));
+        Map<String, String> response = new HashMap<>();
+        response.put("message", "Verification code dispatched successfully");
+        response.put("identifier", identifier);
+        // SECURITY: only echo the code back in local demo mode (OTP_DEMO_ENABLED=true)
+        if (rservice.isOtpDemoEnabled()) {
+            response.put("demoOtp", code);
+        }
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/otp/verify")
@@ -66,7 +123,17 @@ public class RegisterController {
             return ResponseEntity.badRequest().body(Map.of("error", "Identifier and OTP code are required"));
         }
 
+        String verifyKey = "otp-verify:" + normalizeIdentifier(identifier);
+        if (rateLimiter.isLimited(verifyKey, OTP_VERIFY_MAX_FAILURES)) {
+            return tooManyRequests(verifyKey, "Too many incorrect codes.");
+        }
+
         Register patron = rservice.verifyOtpAndGetPatron(identifier, otpCode);
+        if (patron == null) {
+            rateLimiter.hit(verifyKey, WINDOW_SECONDS);
+        } else {
+            rateLimiter.reset(verifyKey);
+        }
         if (patron != null) {
             String token = jwtUtils.generateToken(patron.getUname(), patron.getRole());
             Map<String, String> response = new HashMap<>();
@@ -87,7 +154,17 @@ public class RegisterController {
             return ResponseEntity.badRequest().body(Map.of("error", "Phone number and OTP code are required"));
         }
 
+        String verifyKey = "otp-verify:" + normalizeIdentifier(identifier);
+        if (rateLimiter.isLimited(verifyKey, OTP_VERIFY_MAX_FAILURES)) {
+            return tooManyRequests(verifyKey, "Too many incorrect codes.");
+        }
+
         boolean valid = rservice.verifyOtpOnly(identifier, otpCode);
+        if (valid) {
+            rateLimiter.reset(verifyKey);
+        } else {
+            rateLimiter.hit(verifyKey, WINDOW_SECONDS);
+        }
         if (valid) {
             return ResponseEntity.ok(Map.of(
                 "verified", true,
@@ -124,13 +201,14 @@ public class RegisterController {
             @RequestBody Register reg,
             HttpServletRequest request) {
 
-        // Resolve client IP — respect X-Forwarded-For set by Railway/Render proxies
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isBlank()) ip = request.getRemoteAddr();
-        // X-Forwarded-For can be a comma-separated list; use the first (originating) IP
-        if (ip.contains(",")) ip = ip.split(",")[0].trim();
+        String ip = clientIp(request);
 
         // ── RATE LIMIT CHECK ──────────────────────────────────────────────────
+        // Per-account limit: holds even if the attacker forges their IP on every request.
+        String accountKey = "login-user:" + normalizeIdentifier(reg.getUname());
+        if (rateLimiter.isLimited(accountKey, LOGIN_ACCOUNT_MAX_FAILURES)) {
+            return tooManyRequests(accountKey, "Too many failed login attempts for this account.");
+        }
         if (loginAttemptService.isBlocked(ip)) {
             long retryAfter = loginAttemptService.secondsUntilUnlock(ip);
             return ResponseEntity
@@ -147,6 +225,7 @@ public class RegisterController {
 
         if (r != null) {
             loginAttemptService.recordSuccess(ip);   // reset counter on success
+            rateLimiter.reset(accountKey);
             String token = jwtUtils.generateToken(r.getUname(), r.getRole());
             Map<String, String> response = new HashMap<>();
             response.put("token", token);
@@ -156,13 +235,32 @@ public class RegisterController {
         }
 
         loginAttemptService.recordFailure(ip);       // count failure toward lockout
+        rateLimiter.hit(accountKey, WINDOW_SECONDS);
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(Map.of("error", "Invalid credentials"));
     }
 
     // ── PROFILE ENDPOINTS ─────────────────────────────────────────────────────
+    /**
+     * SECURITY: the {uname} in the path must belong to the caller's JWT (admins may access any).
+     * Returns a 403 response if not, or null when access is allowed.
+     */
+    private ResponseEntity<?> forbidUnlessSelfOrAdmin(String uname, Authentication auth) {
+        if (auth == null || !auth.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Authentication required"));
+        }
+        boolean isAdmin = auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (!isAdmin && !auth.getName().equals(uname)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access denied"));
+        }
+        return null;
+    }
+
     @GetMapping("/profile/{uname}")
-    public ResponseEntity<?> getProfile(@PathVariable String uname) {
+    public ResponseEntity<?> getProfile(@PathVariable String uname, Authentication auth) {
+        ResponseEntity<?> denied = forbidUnlessSelfOrAdmin(uname, auth);
+        if (denied != null) return denied;
         Register r = rservice.findByUname(uname);
         if (r != null) {
             return ResponseEntity.ok(r);
@@ -171,7 +269,9 @@ public class RegisterController {
     }
 
     @PutMapping("/profile/{uname}")
-    public ResponseEntity<?> updateProfile(@PathVariable String uname, @RequestBody Register updatedDetails) {
+    public ResponseEntity<?> updateProfile(@PathVariable String uname, @RequestBody Register updatedDetails, Authentication auth) {
+        ResponseEntity<?> denied = forbidUnlessSelfOrAdmin(uname, auth);
+        if (denied != null) return denied;
         Register r = rservice.updateProfile(uname, updatedDetails);
         if (r != null) {
             return ResponseEntity.ok(r);
@@ -180,7 +280,9 @@ public class RegisterController {
     }
 
     @PutMapping("/change-password/{uname}")
-    public ResponseEntity<?> changePassword(@PathVariable String uname, @RequestBody Map<String, String> payload) {
+    public ResponseEntity<?> changePassword(@PathVariable String uname, @RequestBody Map<String, String> payload, Authentication auth) {
+        ResponseEntity<?> denied = forbidUnlessSelfOrAdmin(uname, auth);
+        if (denied != null) return denied;
         String oldPass = payload.get("oldPassword");
         String newPass = payload.get("newPassword");
         if (oldPass == null || newPass == null || newPass.length() < 6) {

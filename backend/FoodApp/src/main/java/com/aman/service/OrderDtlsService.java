@@ -13,6 +13,10 @@ public class OrderDtlsService {
     @Autowired
     private OrderDtlsRepository repo;
 
+    public OrderDtls getById(Integer id) {
+        return repo.findById(id).orElse(null);
+    }
+
     public void saveAll(List<OrderDtls> items) {
         repo.saveAll(items);
     }

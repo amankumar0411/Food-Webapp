@@ -658,9 +658,6 @@ function MerchantRegister() {
                           >
                             {isVerifyingOtp ? "Verifying..." : "Verify Code"}
                           </button>
-                          <span className="text-[10px] text-[#7A766F]">
-                            Local testing code: <strong className="font-mono text-[#191816]">123456</strong>
-                          </span>
                         </div>
                       )}
                     </div>

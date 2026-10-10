@@ -7,7 +7,7 @@ import LoginDesktop from './auth/LoginDesktop';
 
 function Login({ syncAuth }) {
   const navigate = useNavigate();
-  const [creds, setCreds] = useState({ uname: "patron@zayka.kitchen", pass: "mastersecretpass" });
+  const [creds, setCreds] = useState({ uname: "", pass: "" });
   const [phoneNumber, setPhoneNumber] = useState("98450 12345");
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState("749");

@@ -25,6 +25,10 @@ public class OrderService {
         return orepo.getDetailedOrders(uname);
     }
 
+    public Order getById(Integer oid) {
+        return orepo.findById(oid).orElse(null);
+    }
+
     public Order updateData(Integer oid, Double qty) {
         Order existingOrder = orepo.findById(oid).orElse(null);
         if (existingOrder != null) {

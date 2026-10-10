@@ -14,6 +14,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import org.springframework.web.server.ResponseStatusException;
+
+import com.aman.config.AccessControl;
 import com.aman.model.Food;
 import com.aman.service.FoodService;
 
@@ -24,10 +27,37 @@ import jakarta.validation.Valid;
 public class FoodController {
 	@Autowired
 private FoodService fservice;
+	@Autowired
+	private AccessControl access;
+
+	/** 404s if the dish does not exist, 403s unless the caller may manage it. */
+	private Food manageableFood(String fid) {
+		Food existing = fservice.getFidDetails(fid);
+		if (existing == null) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Food item not found");
+		}
+		access.requireFoodAccess(existing);
+		return existing;
+	}
+
 	@PostMapping("/add")
 	public ResponseEntity<String> addData(@Valid @RequestBody Food f)
 	{
 		String msg="FOOD ADDED SUCCESSFULLY";
+		// save() is an upsert on fid, so adding with an existing fid must pass the same ownership check
+		Food existing = f.getFid() == null ? null : fservice.getFidDetails(f.getFid());
+		if (existing != null) {
+			access.requireFoodAccess(existing);
+		}
+		if (!access.isAdmin()) {
+			// Merchants can only create dishes under their own restaurant
+			String rid = access.merchantRestaurantId();
+			if (rid == null) {
+				throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No restaurant is linked to your account");
+			}
+			f.setRestaurantId(rid);
+			f.setRestaurantName(access.merchantRestaurantName());
+		}
 		fservice.addData(f);
 		return new ResponseEntity<String>(msg,HttpStatus.CREATED);
 	}
@@ -47,19 +77,22 @@ private FoodService fservice;
 	public ResponseEntity<String> deleteData(@PathVariable String fid)
 	{
 		String msg="FOOD ITEM DELETED SUCCESSFULLY";
-             fservice.deleteData(fid);
+		manageableFood(fid);
+		fservice.deleteData(fid);
 		return new ResponseEntity<String>(msg,HttpStatus.OK);
 	}
 	@PutMapping("/upd/{fid}")
 	public ResponseEntity<String> updateData(@PathVariable String fid,@Valid @RequestBody Food newfood)
 	{
 		String msg="FOOD ITEM UPDATED SUCCESSFULLY";
+		manageableFood(fid);
 		fservice.updateData(fid, newfood);
 		return new ResponseEntity<String>(msg,HttpStatus.OK);
 	}
 
 	@PutMapping("/stock/{fid}")
 	public ResponseEntity<Food> toggleStock(@PathVariable String fid) {
+		manageableFood(fid);
 		Food updated = fservice.toggleStock(fid);
 		if (updated != null) {
 			return ResponseEntity.ok(updated);

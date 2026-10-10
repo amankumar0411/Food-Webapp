@@ -32,6 +32,9 @@ public class DataInitializer implements CommandLineRunner {
     @Autowired
     private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
+    @org.springframework.beans.factory.annotation.Value("${admin.password:}")
+    private String adminPassword;
+
     @Override
     public void run(String... args) throws Exception {
         migrateFoodTable();
@@ -85,17 +88,20 @@ public class DataInitializer implements CommandLineRunner {
         }
     }
 
+    /**
+     * SECURITY: no hard-coded credentials. The admin password comes only from the
+     * ADMIN_PASSWORD env var. When it is set, the admin account is created if missing,
+     * or its password is updated to match (this is how you rotate it). When it is not
+     * set, existing accounts are left untouched and no admin is created.
+     */
     private void seedUsers() {
-        if (!registerRepository.existsByUname("aman")) {
-            Register patron = new Register();
-            patron.setUname("aman");
-            patron.setNm("Aman Verma");
-            patron.setEmail("aman.verma@domain.com");
-            patron.setPhno("9876543210");
-            patron.setPass(passwordEncoder.encode("mastersecretpass"));
-            patron.setRole("user");
-            registerRepository.save(patron);
-            System.out.println(">>> Seeded default patron user: aman / mastersecretpass");
+        if (adminPassword == null || adminPassword.isBlank()) {
+            System.out.println(">>> ADMIN_PASSWORD not set — skipping admin account provisioning");
+            return;
+        }
+        if (adminPassword.length() < 12) {
+            System.err.println(">>> ADMIN_PASSWORD must be at least 12 characters — skipping admin account provisioning");
+            return;
         }
 
         Register admin = registerRepository.findByUname("admin");
@@ -105,15 +111,15 @@ public class DataInitializer implements CommandLineRunner {
             admin.setNm("Zayka Curator Admin");
             admin.setEmail("admin@zayka.kitchen");
             admin.setPhno("9845012345");
-            admin.setPass(passwordEncoder.encode("admin123"));
+            admin.setPass(passwordEncoder.encode(adminPassword));
             admin.setRole("admin");
             registerRepository.save(admin);
-            System.out.println(">>> Seeded default admin user: admin / admin123");
-        } else {
-            admin.setPass(passwordEncoder.encode("admin123"));
+            System.out.println(">>> Created admin account from ADMIN_PASSWORD");
+        } else if (!passwordEncoder.matches(adminPassword, admin.getPass())) {
+            admin.setPass(passwordEncoder.encode(adminPassword));
             admin.setRole("admin");
             registerRepository.save(admin);
-            System.out.println(">>> Ensured admin user credentials: admin / admin123 (role: admin)");
+            System.out.println(">>> Updated admin password from ADMIN_PASSWORD");
         }
     }
 
