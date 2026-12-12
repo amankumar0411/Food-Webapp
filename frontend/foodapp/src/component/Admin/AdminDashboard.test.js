@@ -101,8 +101,8 @@ test('AdminDashboard displays platform KPIs, navigates modules, and manages role
   render(<AdminDashboard />);
 
   // Loads greeting, revenue, and directory rows
-  await waitFor(() => expect(screen.getByText(/Welcome back, root_admin/i)).toBeInTheDocument());
-  await waitFor(() => expect(screen.getByText('Chef Marco')).toBeInTheDocument());
+  expect(await screen.findByText(/Welcome back, root_admin/i)).toBeInTheDocument();
+  expect(await screen.findByText('Chef Marco')).toBeInTheDocument();
   expect(screen.getByText('₹750')).toBeInTheDocument();
   expect(screen.getByText('1 awaiting pickup')).toBeInTheDocument();
 

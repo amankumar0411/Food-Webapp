@@ -98,15 +98,15 @@ test('DriverDashboard displays KPI stats, separates unassigned and active trips,
   render(<DriverDashboard />);
 
   // Greeting and KPI stats load from earnings & available queue
-  await waitFor(() => expect(screen.getByText(/Welcome back, rider_arjun/i)).toBeInTheDocument());
-  await waitFor(() => expect(screen.getByText('₹180')).toBeInTheDocument());
+  expect(await screen.findByText(/Welcome back, rider_arjun/i)).toBeInTheDocument();
+  expect(await screen.findByText('₹180')).toBeInTheDocument();
   expect(screen.getByText('Completed Trips')).toBeInTheDocument();
   expect(screen.getByText('4')).toBeInTheDocument();
   expect(screen.getByText('Wallet Earnings')).toBeInTheDocument();
   expect(screen.getByText('Active Queue')).toBeInTheDocument();
 
   // Default tab shows only unassigned orders (#ORD-101) with Awaiting Courier Pickup status
-  await waitFor(() => expect(screen.getByText(/#ORD-101/i)).toBeInTheDocument());
+  expect(await screen.findByText(/#ORD-101/i)).toBeInTheDocument();
   expect(screen.getByText('Awaiting Courier Pickup')).toBeInTheDocument();
   expect(screen.getByText('1 awaiting courier pickup')).toBeInTheDocument();
   expect(screen.getByText(/Paneer Tikka Bowl/i)).toBeInTheDocument();
@@ -121,7 +121,7 @@ test('DriverDashboard displays KPI stats, separates unassigned and active trips,
   );
 
   // Active Trips tab shows assigned order (#ORD-102) and handover button
-  await waitFor(() => expect(screen.getByText(/#ORD-102/i)).toBeInTheDocument());
+  expect(await screen.findByText(/#ORD-102/i)).toBeInTheDocument();
   expect(screen.getByText(/Garlic Naan Platter/i)).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: /Confirm Delivery Handover/i }));

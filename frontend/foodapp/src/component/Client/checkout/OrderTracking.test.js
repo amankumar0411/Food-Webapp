@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom';
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import OrderTracking from './OrderTracking';
 import axiosInstance from '../../../api/axiosInstance';
 
@@ -54,7 +54,7 @@ test('OrderTracking renders live backend order status and assigned courier', asy
 
   render(<OrderTracking />);
 
-  await waitFor(() => expect(screen.getByText(/Order #ZYK-712/i)).toBeInTheDocument());
+  expect(await screen.findByText(/Order #ZYK-712/i)).toBeInTheDocument();
   expect(screen.getByText(/Courier: rider_arjun/i)).toBeInTheDocument();
   expect(screen.getAllByText(/Out for Delivery/i).length).toBeGreaterThan(0);
   expect(screen.queryByText(/Ramesh Kumar/i)).not.toBeInTheDocument();

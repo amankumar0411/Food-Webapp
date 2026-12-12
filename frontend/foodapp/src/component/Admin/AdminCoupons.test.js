@@ -73,7 +73,7 @@ test('AdminCoupons renders voucher KPIs, filters coupons, and creates a new vouc
 
   render(<AdminCoupons />);
 
-  await waitFor(() => expect(screen.getByText('ZAYKA20')).toBeInTheDocument());
+  expect(await screen.findByText('ZAYKA20')).toBeInTheDocument();
   expect(screen.getByText('Discount Code Management')).toBeInTheDocument();
   expect(screen.getByText('EXPIRED50')).toBeInTheDocument();
 

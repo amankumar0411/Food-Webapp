@@ -62,7 +62,7 @@ test('loads /api/addresses, computes subtotal with item qty, and applies coupon 
   fireEvent.change(screen.getByPlaceholderText(/Enter voucher code/i), { target: { value: 'welcome50' } });
   fireEvent.click(screen.getByRole('button', { name: /Apply/i }));
 
-  await waitFor(() => expect(screen.getByText('WELCOME50')).toBeInTheDocument());
+  expect(await screen.findByText('WELCOME50')).toBeInTheDocument();
   expect(screen.getByText(/-₹150/)).toBeInTheDocument();
 });
 

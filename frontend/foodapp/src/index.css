@@ -2,41 +2,18 @@
 @import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200');
 
 :root {
-  /* ZAYKA ARTISANAL BOTANICAL OAT & CRIMSON THEME */
   --bg-color: #FAF3E8;
-  --bg-gradient: none;
   --card-bg: #ffffff;
-  --card-bg-high: #FDFBF7;
   --text-color: #191816;
   --text-muted: #7A766F;
-  --label-color: #4A4843;
   --border-color: #E8E1D5;
-  
-  --primary-color: #C20019; /* Crimson */
-  --primary-color-rgb: 194, 0, 25;
+  --primary-color: #C20019;
   --primary-hover: #950010;
-  --primary-gradient: linear-gradient(135deg, #C20019 0%, #950010 100%);
-  
-  --secondary-color: #8d4d3b;
-  --tertiary-gold: #C98E57;
-  
-  --header-bg: rgba(250, 243, 232, 0.95);
-  --input-bg: #FDFBF7;
-  --input-text: #191816;
-  --input-placeholder: #7A766F;
-  --shadow-color: 0 8px 24px -6px rgba(25, 24, 22, 0.06);
 }
 
-[data-theme='dark'] {
-  --bg-color: #191816;
-  --card-bg: rgba(36, 33, 30, 0.92);
-  --text-color: #FAF3E8;
-  --border-color: rgba(232, 225, 213, 0.14);
-  --input-bg: rgba(250, 243, 232, 0.08);
-  --input-text: #FAF3E8;
-  --input-placeholder: rgba(250, 243, 232, 0.45);
+*, *::before, *::after {
+  box-sizing: border-box;
 }
-
 
 html, body, #root, .App {
   margin: 0;
@@ -46,8 +23,6 @@ html, body, #root, .App {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background: var(--bg-color);
-  background-image: var(--bg-gradient);
-  background-attachment: fixed;
   color: var(--text-color);
   overflow-x: hidden;
 }
@@ -70,77 +45,6 @@ html, body, #root, .App {
 }
 .material-symbols-outlined.fill {
   font-variation-settings: 'FILL' 1;
-}
-
-/* GLOBAL STITCH CARDS & CONTAINER STYLING */
-.card, .modal-content {
-  background-color: var(--card-bg);
-  color: var(--text-color);
-  border: 1px solid var(--border-color);
-  border-radius: 20px;
-  box-shadow: var(--shadow-color);
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-table {
-  color: var(--text-color) !important;
-}
-
-.table-light th, .table-light td, .table-light {
-    background-color: var(--header-bg) !important;
-    color: var(--text-color) !important;
-    border-color: var(--border-color) !important;
-}
-
-.table-hover tbody tr:hover {
-    background-color: rgba(194, 0, 25, 0.05) !important;
-    color: var(--text-color) !important;
-}
-
-.form-control, .form-select {
-  background-color: var(--input-bg, #FDFBF7) !important;
-  color: var(--text-color, #191816) !important;
-  border: 1px solid var(--border-color, #E8E1D5) !important;
-  border-radius: 14px !important;
-  padding: 10px 16px;
-  transition: border-color 0.3s ease, box-shadow 0.3s ease !important;
-}
-
-.form-control::placeholder {
-  color: var(--input-placeholder, #7A766F) !important;
-}
-
-.form-control:focus, .form-select:focus {
-  background-color: var(--input-bg, #FDFBF7) !important;
-  color: var(--text-color, #191816) !important;
-  border-color: var(--primary-color) !important;
-  box-shadow: 0 0 0 4px rgba(194, 0, 25, 0.2) !important;
-}
-
-.btn-primary, .btn-warning {
-  background: var(--primary-gradient) !important;
-  border: none !important;
-  color: #ffffff !important;
-  font-weight: 700 !important;
-  border-radius: 9999px !important;
-  box-shadow: 0 8px 24px rgba(194, 0, 25, 0.25) !important;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
-}
-
-.btn-primary:hover, .btn-warning:hover {
-  transform: translateY(-2px) !important;
-  box-shadow: 0 12px 32px rgba(194, 0, 25, 0.35) !important;
-  filter: brightness(1.06);
-}
-
-.text-muted {
-  color: var(--text-muted) !important;
-}
-
-.border, .border-bottom, .border-top, .border-start, .border-end {
-    border-color: var(--border-color) !important;
 }
 
 /* MIC SONIC PULSE RING ANIMATIONS */
@@ -171,4 +75,3 @@ table {
 .wave-bar {
   animation: wave-bounce 1.2s ease-in-out infinite;
 }
-

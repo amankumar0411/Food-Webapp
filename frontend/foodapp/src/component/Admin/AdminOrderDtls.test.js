@@ -83,7 +83,7 @@ test('AdminOrderDtls renders KPI revenue, filters by status and search, and upda
   render(<AdminOrderDtls />);
 
   // Loads ledger heading and revenue excluding cancelled order
-  await waitFor(() => expect(screen.getByText('Woodfired Margherita')).toBeInTheDocument());
+  expect(await screen.findByText('Woodfired Margherita')).toBeInTheDocument();
   expect(screen.getByText('Merchant Order Management')).toBeInTheDocument();
   expect(screen.getAllByText('₹700').length).toBeGreaterThanOrEqual(2);
 
