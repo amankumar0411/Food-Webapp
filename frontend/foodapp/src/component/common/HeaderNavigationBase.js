@@ -100,12 +100,12 @@ export const HeaderNavigationBase = ({ items = [], brandName, toggleTheme, isDar
                         </button>
 
                         <div className="theme-switch-wrapper" style={{ scale: 0.75 }}>
-                            <span className="theme-switch-icon text-warning">☀️</span>
+                            <span className="material-symbols-outlined text-[16px] text-[#C36953]">light_mode</span>
                             <label className="theme-switch">
                                 <input type="checkbox" checked={isDark} onChange={toggleTheme} />
                                 <span className="theme-switch-slider"></span>
                             </label>
-                            <span className="theme-switch-icon text-info">🌙</span>
+                            <span className="material-symbols-outlined text-[16px] text-[#5d3f3d]">dark_mode</span>
                         </div>
 
                         <button

@@ -105,7 +105,7 @@ export default function DishReviewsModal({ dish, onClose }) {
               <div key={rev.id} className="p-3.5 rounded-2xl bg-surface-container-low border border-surface-dim/40 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-on-surface">{rev.uname || 'Patron'}</span>
-                  <span className="px-2 py-0.5 rounded bg-emerald-800 text-white text-[11px] font-bold">
+                  <span className="px-2 py-0.5 rounded bg-[#3f4b35] text-white text-[11px] font-bold">
                     {rev.rating} ★
                   </span>
                 </div>

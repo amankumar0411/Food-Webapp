@@ -15,7 +15,7 @@ function NavClient({ toggleTheme, isDark, searchQuery, setSearchQuery, isHomePag
 
   return (
     <HeaderNavigationBase
-      brandName="FOOD APP"
+      brandName="ZAYKA"
       items={clientItems}
       toggleTheme={toggleTheme}
       isDark={isDark}
