@@ -25,8 +25,8 @@ function Harness({ callbacks, apiRef }) {
   return null;
 }
 
-function setup() {
-  const callbacks = { onStart: jest.fn(), onInterim: jest.fn(), onFinal: jest.fn(), onEnd: jest.fn() };
+function setup(extraCallbacks = {}) {
+  const callbacks = { onStart: jest.fn(), onInterim: jest.fn(), onFinal: jest.fn(), onEnd: jest.fn(), onError: jest.fn(), ...extraCallbacks };
   const apiRef = { current: null };
   render(<Harness callbacks={callbacks} apiRef={apiRef} />);
   return { callbacks, apiRef };
@@ -103,8 +103,20 @@ test('releases the permission-check microphone stream immediately', async () => 
 test('reports unsupported browsers without crashing', async () => {
   delete window.SpeechRecognition;
   delete window.webkitSpeechRecognition;
-  const { apiRef } = setup();
+  const { callbacks, apiRef } = setup();
   let started;
   await act(async () => { started = await apiRef.current.start(); });
   expect(started).toBe(false);
+  expect(callbacks.onError).toHaveBeenCalledWith('not-supported');
+});
+
+test('joins multi-segment speech results with spaces and notifies onError', async () => {
+  const { callbacks, apiRef } = setup();
+  await act(async () => { await apiRef.current.start(); });
+
+  act(() => FakeRecognition.instance.say('one', 'margherita', 'pizza'));
+  expect(callbacks.onInterim).toHaveBeenLastCalledWith('one margherita pizza');
+
+  act(() => FakeRecognition.instance.onerror({ error: 'network' }));
+  expect(callbacks.onError).toHaveBeenCalledWith('network');
 });

@@ -129,4 +129,42 @@ public class VoiceOrderServiceTest {
         assertNull(response.getRedirectTo());
         assertEquals(1, savedOrders.size());
     }
+
+    @Test
+    public void testConversationalPhrasesAndOutOfStockFiltering() {
+        Food pizza = new Food("F101", "Woodfired Margherita Sourdough", 420.0, "img1.jpg", "Pizzas", true);
+        Food otherPizza = new Food("F110", "Quattro Formaggi Rustic Pizza", 490.0, "img2.jpg", "Pizzas", true);
+        Food lavaCake = new Food("F117", "Warm Belgian Chocolate Lava Cake", 240.0, "img3.jpg", "Cakes", true);
+        Food outOfStockBiryani = new Food("F111", "Chicken Biryani", 460.0, "img4.jpg", "Biryani", false);
+        outOfStockBiryani.setInStock(false);
+
+        List<Food> realMenu = Arrays.asList(pizza, otherPizza, lavaCake, outOfStockBiryani);
+        FoodService customFoodService = new FoodService() {
+            @Override
+            public List<Food> getData() {
+                return realMenu;
+            }
+        };
+        try {
+            var fField = VoiceOrderService.class.getDeclaredField("foodService");
+            fField.setAccessible(true);
+            fField.set(voiceOrderService, customFoodService);
+        } catch (Exception e) {
+            fail(e.getMessage());
+        }
+
+        VoiceOrderResponse ok = voiceOrderService.processTranscript(
+                "please add two margherita pizza and a chocolate lava cake", "alice");
+        assertEquals(2, ok.getMatchedItems().size());
+        assertTrue(ok.getUnmatchedItems().isEmpty());
+        assertEquals("F101", ok.getMatchedItems().get(0).getFid());
+        assertEquals(2.0, ok.getMatchedItems().get(0).getQty());
+        assertEquals("F117", ok.getMatchedItems().get(1).getFid());
+        assertEquals(1.0, ok.getMatchedItems().get(1).getQty());
+        assertEquals("/billing", ok.getRedirectTo());
+
+        VoiceOrderResponse oos = voiceOrderService.processTranscript("can i get chicken biryani", "alice");
+        assertTrue(oos.getMatchedItems().isEmpty());
+        assertEquals(1, oos.getUnmatchedItems().size());
+    }
 }

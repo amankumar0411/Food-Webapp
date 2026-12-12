@@ -36,7 +36,8 @@ public class VoiceOrderController {
 
     @PostMapping(value = "/voice-order/text")
     public ResponseEntity<VoiceOrderResponse> handleVoiceOrderText(
-            @RequestBody java.util.Map<String, String> payload) {
-        return ResponseEntity.ok(voiceOrderService.processTranscript(payload.get("transcript"), callerOrNull()));
+            @RequestBody(required = false) java.util.Map<String, String> payload) {
+        String transcript = payload == null ? null : payload.get("transcript");
+        return ResponseEntity.ok(voiceOrderService.processTranscript(transcript, callerOrNull()));
     }
 }

@@ -52,4 +52,21 @@ class FuzzyMatcherTest {
         assertNull(FuzzyMatcher.findBestMatch("to", menu));
         assertNull(FuzzyMatcher.findBestMatch("hello there", menu));
     }
+
+    @Test
+    void categoryCorroborationAndCompoundWordsResolveRealMenuItems() {
+        List<Food> realMenu = List.of(
+                dish("F101", "Woodfired Margherita Sourdough", "Pizzas"),
+                dish("F110", "Quattro Formaggi Rustic Pizza", "Pizzas"),
+                dish("F114", "All-American Classic Cheeseburger", "Burgers"),
+                dish("F116", "Peri Peri Crispy Chicken Burger", "Burgers"),
+                dish("F117", "Warm Belgian Chocolate Lava Cake", "Cakes"),
+                dish("F119", "Signature Thick Hot Chocolate", "Beverages")
+        );
+
+        assertEquals("F101", FuzzyMatcher.findBestMatch("margherita pizza", realMenu).getFid());
+        assertEquals("F114", FuzzyMatcher.findBestMatch("cheese burger", realMenu).getFid());
+        assertEquals("F117", FuzzyMatcher.findBestMatch("chocolate lava cake", realMenu).getFid());
+        assertEquals("F119", FuzzyMatcher.findBestMatch("hot chocolate", realMenu).getFid());
+    }
 }

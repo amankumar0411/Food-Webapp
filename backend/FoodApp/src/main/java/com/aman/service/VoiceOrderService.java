@@ -57,8 +57,10 @@ public class VoiceOrderService {
             return new VoiceOrderResponse("", Collections.emptyList(), Collections.emptyList(), null);
         }
 
-        // Fetch current active menu from database
-        List<Food> menuList = foodService.getData();
+        // Fetch current active (in-stock) menu from database
+        List<Food> menuList = foodService.getData().stream()
+                .filter(f -> f.getInStock() == null || f.getInStock())
+                .toList();
 
         // 2. Order Extraction (NLU): Extract items and quantities
         List<ExtractedItem> extractedItems = extractItemsFromTranscript(transcript, menuList);
@@ -171,31 +173,58 @@ public class VoiceOrderService {
                 .replaceAll("\\btwo\\b", "2")
                 .replaceAll("\\bthree\\b", "3")
                 .replaceAll("\\bfour\\b", "4")
-                .replaceAll("\\bfive\\b", "5");
+                .replaceAll("\\bfive\\b", "5")
+                .replaceAll("\\bsix\\b", "6")
+                .replaceAll("\\bseven\\b", "7")
+                .replaceAll("\\beight\\b", "8")
+                .replaceAll("\\bnine\\b", "9")
+                .replaceAll("\\bten\\b", "10");
 
         // Split multiple items connected by "and", "with", ",", "plus"
-        String[] clauses = clean.split("\\b(and|with|plus|,)\\b");
+        String[] clauses = clean.split("\\b(and|with|plus)\\b|,");
+
+        Pattern leadingActionPattern = Pattern.compile(
+                "^(please|can you|could you|can i get|could i have|i would like to|i would like|i'd like to|i'd like|i want to|i want|give me|get me|bring me|order|get|bring|add)\\s+"
+        );
+        Pattern leadingQtyPattern = Pattern.compile("^(\\d+)\\s*x?\\s+(.+)$");
+        Pattern anyQtyPattern = Pattern.compile("(\\d+)\\s*(.+)");
 
         for (String clause : clauses) {
             String trimmed = clause.trim();
             if (trimmed.isBlank()) continue;
 
+            // Strip conversational prefixes before extracting quantity
+            String prev;
+            do {
+                prev = trimmed;
+                trimmed = leadingActionPattern.matcher(trimmed).replaceFirst("").trim();
+            } while (!trimmed.equals(prev) && !trimmed.isBlank());
+
+            if (trimmed.isBlank()) continue;
+
             int qty = 1; // Default quantity
-
-            // Check for leading digits (e.g. "2 chicken fried")
-            Pattern numPattern = Pattern.compile("(\\d+)\\s*(.+)");
-            Matcher m = numPattern.matcher(trimmed);
-
             String itemName = trimmed;
-            if (m.find()) {
+
+            Matcher m = leadingQtyPattern.matcher(trimmed);
+            boolean foundQty = m.matches();
+            if (!foundQty) {
+                m = anyQtyPattern.matcher(trimmed);
+                foundQty = m.find();
+            }
+            if (foundQty) {
                 try {
                     qty = Integer.parseInt(m.group(1));
                     itemName = m.group(2).trim();
                 } catch (NumberFormatException ignored) {}
+            } else if (trimmed.startsWith("a ") || trimmed.startsWith("an ")) {
+                itemName = trimmed.replaceFirst("^(a|an)\\s+", "").trim();
             }
 
-            // Strip leading action verbs
-            itemName = itemName.replaceAll("^(order|get|bring|add|i want|please)\\s+", "").trim();
+            // Strip any remaining leading action verbs
+            do {
+                prev = itemName;
+                itemName = leadingActionPattern.matcher(itemName).replaceFirst("").trim();
+            } while (!itemName.equals(prev) && !itemName.isBlank());
 
             if (!itemName.isBlank()) {
                 result.add(new ExtractedItem(itemName, qty));

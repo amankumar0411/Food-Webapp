@@ -20,8 +20,8 @@ public class FuzzyMatcher {
                 .replaceAll("\\s+", " ")
                 .trim();
 
-        // Remove filler words
-        text = text.replaceAll("\\b(order|please|get|me|some|a|an|the|with|and|of|want|i|to)\\b", " ")
+        // Remove conversational filler words
+        text = text.replaceAll("\\b(order|please|get|me|some|a|an|the|with|and|of|want|i|to|can|could|would|like|give|bring|need|have|for)\\b", " ")
                 .replaceAll("\\s+", " ")
                 .trim();
 
@@ -92,30 +92,44 @@ public class FuzzyMatcher {
             score = Math.max(score, Math.max(ratio, 0.85));
         }
 
-        // 3. Token overlap (e.g. "margherita" in "woodfired margherita sourdough")
+        // 3. Token overlap (e.g. "margherita" in "woodfired margherita sourdough",
+        //    or compound words like "cheese burger" -> "cheeseburger")
         String[] targetTokens = target.split("\\s+");
         String[] candidateTokens = candidate.split("\\s+");
         int commonTokens = 0;
+        int categoryHits = 0;
+        String catNormalized = (food.getCategory() != null && !food.getCategory().isBlank())
+                ? normalizeText(food.getCategory()) : "";
+        String[] catTokens = catNormalized.isBlank() ? new String[0] : catNormalized.split("\\s+");
+
         for (String tt : targetTokens) {
             if (tt.length() < 3) continue;
+            boolean matchedInName = false;
             for (String ct : candidateTokens) {
                 if (ct.length() < 3) continue;
-                if (ct.equals(tt) || ct.startsWith(tt) || tt.startsWith(ct)) {
+                if (tokensMatch(tt, ct)) {
                     commonTokens++;
+                    matchedInName = true;
                     break;
+                }
+            }
+            if (!matchedInName && catTokens.length > 0) {
+                for (String catTok : catTokens) {
+                    if (catTok.length() >= 3 && tokensMatch(tt, catTok)) {
+                        categoryHits++;
+                        break;
+                    }
                 }
             }
         }
         if (commonTokens > 0) {
-            score = Math.max(score, Math.min(1.0, 0.70 + (0.15 * commonTokens)));
+            double bonus = categoryHits > 0 ? 0.08 : 0.0;
+            score = Math.max(score, Math.min(1.0, 0.70 + (0.15 * commonTokens) + bonus));
         }
 
         // 4. Category word only (e.g. "pizza"): too vague to pick a dish, kept below MIN_CONFIDENCE
-        if (food.getCategory() != null && !food.getCategory().isBlank()) {
-            String cat = normalizeText(food.getCategory());
-            if (!cat.isBlank() && target.contains(cat)) {
-                score = Math.max(score, 0.65);
-            }
+        if (!catNormalized.isBlank() && target.contains(catNormalized)) {
+            score = Math.max(score, 0.65);
         }
 
         // 5. Levenshtein similarity (spelling/mishearing tolerance)
@@ -126,5 +140,12 @@ public class FuzzyMatcher {
         }
 
         return score;
+    }
+
+    private static boolean tokensMatch(String a, String b) {
+        if (a.equals(b) || a.startsWith(b) || b.startsWith(a)) {
+            return true;
+        }
+        return a.length() >= 4 && b.length() >= 4 && (a.contains(b) || b.contains(a));
     }
 }

@@ -63,7 +63,8 @@ function Home() {
 
   // Matrix Orb Canvas State & Voice Logic for Mobile Quick Order Tab
   const [orbStateIndex, setOrbStateIndex] = useState(2); // 0: listening, 1: thinking, 2: idle
-  const [mobileTranscript, setMobileTranscript] = useState("Tap orb to speak or enter your craving");
+  const [mobileTranscript, setMobileTranscript] = useState("Tap orb to speak or type your craving below");
+  const [mobileTypedCraving, setMobileTypedCraving] = useState("");
   // Items the server actually matched and added to the cart for the last voice order (empty until then)
   const [mobileMatchedItems, setMobileMatchedItems] = useState([]);
   const mobileMatchedItem = mobileMatchedItems[0];
@@ -109,7 +110,7 @@ function Home() {
 
   const submitMobileVoiceOrder = (text) => {
     if (!text || !text.trim() || text.startsWith("Listening...") || text.startsWith("Tap orb")) return;
-    if (!requireLogin(navigate, location, 'Please sign in to place a voice order')) return;
+    if (!requireLogin(navigate, { pathname: location.pathname, search: '?tab=quick' }, 'Please sign in to place a voice order')) return;
     if (submittingRef.current) return; // already processing an order
     submittingRef.current = true;
     setOrbStateIndex(1); // Thinking
@@ -137,7 +138,10 @@ function Home() {
       } else {
         setMobileMatchedItems([]);
         setIsMobileAutoConfirmActive(false);
-        toast.error("Could not match dish in menu. Try saying Pizza, Biryani, or Burger.");
+        const unmatched = res.data?.unmatchedItems?.map(u => u.item).filter(Boolean).join(', ');
+        toast.error(unmatched
+          ? `Could not match "${unmatched}". Try Margherita Pizza, Biryani, or Lava Cake.`
+          : "Could not match dish in menu. Try saying Pizza, Biryani, or Burger.");
       }
     })
     .catch((err) => {
@@ -159,11 +163,15 @@ function Home() {
     onInterim: (text) => setMobileTranscript(text),
     onFinal: (text) => submitMobileVoiceOrder(text),
     onEnd: () => setOrbStateIndex(prev => (prev === 0 ? 2 : prev)), // listening -> idle (unless now thinking)
+    onError: () => {
+      setOrbStateIndex(2);
+      setMobileTranscript("Voice unavailable — type your craving below");
+    },
   });
 
   const startMobileListening = async () => {
     if (submittingRef.current) return;
-    if (!requireLogin(navigate, location, 'Please sign in to place a voice order')) return;
+    if (!requireLogin(navigate, { pathname: location.pathname, search: '?tab=quick' }, 'Please sign in to place a voice order')) return;
     const started = await voice.start();
     if (!started) setOrbStateIndex(2);
   };
@@ -181,17 +189,17 @@ function Home() {
   useEffect(() => {
     if (!isMobile || activeTab !== 'quick' || !isMobileAutoConfirmActive || mobileAutoConfirmCanceled) return;
     const interval = setInterval(() => {
-      setMobileAutoConfirmProgress(prev => {
-        if (prev <= 5) {
-          clearInterval(interval);
-          navigate('/billing');
-          return 0;
-        }
-        return prev - 5;
-      });
-    }, 200);
+      setMobileAutoConfirmProgress(prev => Math.max(0, prev - 5));
+    }, 150);
     return () => clearInterval(interval);
-  }, [isMobile, activeTab, isMobileAutoConfirmActive, mobileAutoConfirmCanceled, navigate]);
+  }, [isMobile, activeTab, isMobileAutoConfirmActive, mobileAutoConfirmCanceled]);
+
+  useEffect(() => {
+    if (isMobile && activeTab === 'quick' && isMobileAutoConfirmActive && !mobileAutoConfirmCanceled && mobileAutoConfirmProgress === 0) {
+      setIsMobileAutoConfirmActive(false);
+      navigate('/billing');
+    }
+  }, [isMobile, activeTab, isMobileAutoConfirmActive, mobileAutoConfirmCanceled, mobileAutoConfirmProgress, navigate]);
 
   // MatrixOrb Canvas Animation Engine
   useEffect(() => {
@@ -778,18 +786,34 @@ function Home() {
                         <span className="font-label-sm text-[10px] uppercase tracking-wider font-bold">Live Voice Order</span>
                       </div>
                       <h1 className="font-headline-lg-mobile text-headline-lg-mobile text-on-surface font-semibold tracking-tight">Tap &amp; speak your craving</h1>
-                      <p 
-                        className="font-body-sm text-body-sm text-on-surface-variant mt-1 cursor-pointer hover:text-primary transition-colors underline decoration-dotted underline-offset-4"
-                        onClick={() => {
-                          const userCraving = window.prompt("Type your craving (e.g. 1 Farmhouse Pizza and 2 Cold Coffees):", mobileTranscript.startsWith("Listening...") || mobileTranscript.startsWith("Tap orb") ? "" : mobileTranscript);
-                          if (userCraving && userCraving.trim()) {
-                            submitMobileVoiceOrder(userCraving.trim());
-                          }
-                        }}
-                        title="Tap to type craving"
-                      >
+                      <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
                         “{mobileTranscript}”
                       </p>
+                      <form
+                        className="mt-3 flex items-center gap-2"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (mobileTypedCraving.trim()) {
+                            submitMobileVoiceOrder(mobileTypedCraving.trim());
+                            setMobileTypedCraving("");
+                          }
+                        }}
+                      >
+                        <input
+                          type="text"
+                          value={mobileTypedCraving}
+                          onChange={(e) => setMobileTypedCraving(e.target.value)}
+                          placeholder="Or type craving (e.g. 1 margherita pizza)..."
+                          className="flex-1 bg-surface-container-lowest border border-surface-dim rounded-xl px-3 py-2 text-xs text-on-surface focus:outline-none focus:border-primary"
+                        />
+                        <button
+                          type="submit"
+                          disabled={!mobileTypedCraving.trim() || orbStateIndex === 1}
+                          className="px-3.5 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold uppercase tracking-wider disabled:opacity-40 cursor-pointer"
+                        >
+                          Order
+                        </button>
+                      </form>
                     </div>
                     {/* MatrixOrb Interactive Voice Visualizer */}
                     <div className="relative flex flex-col items-center justify-center my-space-xs">

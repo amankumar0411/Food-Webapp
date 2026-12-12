@@ -60,7 +60,10 @@ function DesktopQuickOrderContent({
       } else {
         setMatchedItems([]);
         setIsAutoConfirmActive(false);
-        toast.error("Could not match a dish. Please say the dish name, e.g. Margherita Pizza or Chicken Biryani.");
+        const unmatched = res.data?.unmatchedItems?.map(u => u.item).filter(Boolean).join(', ');
+        toast.error(unmatched
+          ? `Could not match "${unmatched}". Try Margherita Pizza, Chicken Biryani, or Lava Cake.`
+          : "Could not match a dish. Please say the dish name, e.g. Margherita Pizza or Chicken Biryani.");
       }
     })
     .catch((err) => {
@@ -80,6 +83,10 @@ function DesktopQuickOrderContent({
     onInterim: (text) => setTranscript(text),
     onFinal: (text) => submitVoiceOrder(text),
     onEnd: () => setTranscript(prev => (prev.startsWith("Listening...") ? "" : prev)),
+    onError: () => {
+      setTranscript(prev => (prev.startsWith("Listening...") ? "" : prev));
+      setIsEditingTranscript(true);
+    },
   });
   const isListening = voice.isListening;
   // Derived orb state: 'Listening' | 'Thinking' | 'Idle'
@@ -103,21 +110,22 @@ function DesktopQuickOrderContent({
   useEffect(() => {
     if (!isAutoConfirmActive || autoConfirmCanceled) return;
     const interval = setInterval(() => {
-      setAutoConfirmProgress(prev => {
-        if (prev <= 5) {
-          clearInterval(interval);
-          navigate('/billing');
-          return 0;
-        }
-        return prev - 5;
-      });
-    }, 200);
+      setAutoConfirmProgress(prev => Math.max(0, prev - 5));
+    }, 150);
     return () => clearInterval(interval);
-  }, [isAutoConfirmActive, autoConfirmCanceled, navigate]);
+  }, [isAutoConfirmActive, autoConfirmCanceled]);
+
+  useEffect(() => {
+    if (isAutoConfirmActive && !autoConfirmCanceled && autoConfirmProgress === 0) {
+      setIsAutoConfirmActive(false);
+      navigate('/billing');
+    }
+  }, [isAutoConfirmActive, autoConfirmCanceled, autoConfirmProgress, navigate]);
 
   useEffect(() => {
     const handleKeyDown = (event) => {
-      if (event.code === 'Space' && event.target.tagName !== 'INPUT' && event.target.tagName !== 'TEXTAREA') {
+      const tag = event.target?.tagName;
+      if (event.code === 'Space' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'BUTTON' && tag !== 'SELECT' && tag !== 'A' && !event.target?.isContentEditable) {
         event.preventDefault();
         toggleVoiceInteraction();
       }
@@ -288,6 +296,7 @@ function DesktopQuickOrderContent({
                 <form onSubmit={handleSaveEditedText} className="flex gap-2">
                   <input
                     type="text"
+                    placeholder="e.g. 1 margherita pizza and 1 lava cake"
                     className="flex-1 bg-white border border-botanical-border rounded-xl px-3 py-1.5 text-xs text-botanical-dark focus:ring-1 focus:ring-crimson focus:border-crimson"
                     value={editedTranscript}
                     onChange={(e) => setEditedTranscript(e.target.value)}
@@ -301,10 +310,37 @@ function DesktopQuickOrderContent({
                   </button>
                 </form>
               ) : (
-                /* Verbatim recognized text */
-                <p className="font-serif italic text-base text-botanical-dark leading-relaxed">
-                  {transcript ? `“${transcript}”` : "Tap the mic and say what you'd like, e.g. “one margherita pizza”"}
-                </p>
+                /* Verbatim recognized text + quick type fallback */
+                <div className="space-y-2.5">
+                  <p className="font-serif italic text-base text-botanical-dark leading-relaxed">
+                    {transcript ? `“${transcript}”` : "Tap the mic and say what you'd like, e.g. “one margherita pizza”"}
+                  </p>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (editedTranscript.trim()) {
+                        submitVoiceOrder(editedTranscript);
+                        setEditedTranscript('');
+                      }
+                    }}
+                    className="flex gap-2 pt-1"
+                  >
+                    <input
+                      type="text"
+                      placeholder="Or type craving directly (e.g. 1 margherita pizza)..."
+                      className="flex-1 bg-white border border-botanical-border rounded-xl px-3 py-1.5 text-xs text-botanical-dark focus:ring-1 focus:ring-crimson focus:border-crimson"
+                      value={editedTranscript}
+                      onChange={(e) => setEditedTranscript(e.target.value)}
+                    />
+                    <button
+                      type="submit"
+                      disabled={!editedTranscript.trim() || isProcessing}
+                      className="px-3.5 py-1.5 bg-botanical-dark hover:bg-crimson text-white text-xs font-bold rounded-xl cursor-pointer disabled:opacity-40 transition-colors"
+                    >
+                      Order
+                    </button>
+                  </form>
+                </div>
               )}
             </div>
           </section>

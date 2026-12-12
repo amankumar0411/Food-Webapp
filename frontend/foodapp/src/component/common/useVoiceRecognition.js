@@ -35,7 +35,8 @@ export default function useVoiceRecognition(callbacks) {
   const start = useCallback(async () => {
     const Recognition = getRecognitionCtor();
     if (!Recognition) {
-      toast('Voice input is not supported in this browser. Please type your craving instead.', { id: 'voice-unsupported' });
+      toast('Voice input is not supported in this browser. Type your craving below instead.', { id: 'voice-unsupported' });
+      callbacksRef.current?.onError?.('not-supported');
       return false;
     }
     if (recognitionRef.current || startingRef.current) return false; // already running / starting
@@ -49,11 +50,13 @@ export default function useVoiceRecognition(callbacks) {
           stream.getTracks().forEach(track => track.stop());
         } catch (err) {
           if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError' || err.name === 'SecurityError') {
-            toast.error('Microphone is blocked. Allow microphone access in your browser settings, or type your craving.', { id: 'voice-denied' });
+            toast.error('Microphone is blocked. Allow microphone access or type your craving below.', { id: 'voice-denied' });
+            callbacksRef.current?.onError?.('not-allowed');
             return false;
           }
           if (err.name === 'NotFoundError') {
-            toast.error('No microphone found on this device. Please type your craving.', { id: 'voice-nomic' });
+            toast.error('No microphone found on this device. Type your craving below.', { id: 'voice-nomic' });
+            callbacksRef.current?.onError?.('no-mic');
             return false;
           }
           // other errors: still try recognition below
@@ -76,11 +79,12 @@ export default function useVoiceRecognition(callbacks) {
       };
 
       recognition.onresult = (event) => {
-        let text = '';
+        const parts = [];
         for (let i = 0; i < event.results.length; i++) {
-          text += event.results[i][0].transcript;
+          const piece = event.results[i]?.[0]?.transcript?.trim();
+          if (piece) parts.push(piece);
         }
-        text = text.trim();
+        const text = parts.join(' ').trim();
         if (text) {
           textRef.current = text; // updated synchronously, so onend always sees the latest words
           callbacksRef.current?.onInterim?.(text);
@@ -91,16 +95,17 @@ export default function useVoiceRecognition(callbacks) {
         if (event.error === 'aborted') return;
         failedRef.current = true;
         if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-          toast.error('Microphone is blocked. Allow microphone access, or type your craving.', { id: 'voice-denied' });
+          toast.error('Microphone is blocked. Allow microphone access or type your craving below.', { id: 'voice-denied' });
         } else if (event.error === 'no-speech') {
-          toast("I didn't hear anything. Tap the mic and speak a little louder, or type your craving.", { id: 'voice-nospeech' });
+          toast("I didn't hear anything. Tap the mic and speak louder, or type your craving below.", { id: 'voice-nospeech' });
         } else if (event.error === 'audio-capture') {
-          toast.error('Could not use the microphone. Check that no other app is using it.', { id: 'voice-capture' });
+          toast.error('Could not use the microphone. Type your craving below instead.', { id: 'voice-capture' });
         } else if (event.error === 'network') {
-          toast.error('Voice service needs an internet connection. Please try again or type your craving.', { id: 'voice-network' });
+          toast.error('Browser speech service was blocked or offline (common in Brave). Type your craving below instead.', { id: 'voice-network', duration: 5000 });
         } else {
-          toast.error('Voice input failed. Please try again or type your craving.', { id: 'voice-error' });
+          toast.error('Voice input failed. Type your craving below instead.', { id: 'voice-error' });
         }
+        callbacksRef.current?.onError?.(event.error);
       };
 
       recognition.onend = () => {
