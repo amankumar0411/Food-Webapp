@@ -1,31 +1,47 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import toast from 'react-hot-toast';
+import BrandLogo from '../common/BrandLogo';
 
 function DriverDashboard() {
-  const driverUname = localStorage.getItem('user');
+  const navigate = useNavigate();
+  const driverUname = localStorage.getItem('user') || 'courier';
 
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
   const [isOnline, setIsOnline] = useState(true);
+  const [activeTab, setActiveTab] = useState('available'); // 'available' | 'active' | 'history'
   const [availableOrders, setAvailableOrders] = useState([]);
   const [earnings, setEarnings] = useState({ completedTrips: 0, totalEarnings: 0, trips: [] });
   const [loading, setLoading] = useState(true);
+  const [busyOrderId, setBusyOrderId] = useState(null);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
 
-  // Fetch available delivery tasks
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth < 1024);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
   const fetchAvailableTasks = useCallback(() => {
-    if (!isOnline) return;
-    axiosInstance.get('/order-dtls/driver/available')
-      .then(res => {
-        setAvailableOrders(res.data || []);
+    if (!isOnline) {
+      setLoading(false);
+      return;
+    }
+    axiosInstance
+      .get('/order-dtls/driver/available')
+      .then((res) => {
+        setAvailableOrders(Array.isArray(res.data) ? res.data : []);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [isOnline]);
 
-  // Fetch driver earnings
   const fetchEarnings = useCallback(() => {
     if (!driverUname) return;
-    axiosInstance.get(`/order-dtls/driver/earnings/${driverUname}`)
-      .then(res => {
+    axiosInstance
+      .get(`/order-dtls/driver/earnings/${encodeURIComponent(driverUname)}`)
+      .then((res) => {
         setEarnings(res.data || { completedTrips: 0, totalEarnings: 0, trips: [] });
       })
       .catch(() => {});
@@ -34,191 +50,558 @@ function DriverDashboard() {
   useEffect(() => {
     fetchAvailableTasks();
     fetchEarnings();
-
     const interval = setInterval(() => {
       fetchAvailableTasks();
       fetchEarnings();
     }, 10000);
-
     return () => clearInterval(interval);
   }, [fetchAvailableTasks, fetchEarnings]);
 
-  // Driver Accept Trip
   const acceptTask = (id) => {
-    const loadingToast = toast.loading("Accepting trip & setting pickup...");
-    axiosInstance.put(`/order-dtls/driver/accept/${id}`, { driverUname })
+    if (busyOrderId) return;
+    setBusyOrderId(id);
+    const loadingToast = toast.loading('Accepting pickup task...');
+    axiosInstance
+      .put(`/order-dtls/driver/accept/${id}`, { driverUname })
       .then(() => {
         toast.dismiss(loadingToast);
-        toast.success("Trip Accepted! Drive to restaurant for pickup. 🛵");
+        toast.success('Trip accepted! Proceed to kitchen for pickup.');
+        setActiveTab('active');
         fetchAvailableTasks();
         fetchEarnings();
       })
       .catch((err) => {
         toast.dismiss(loadingToast);
-        toast.error(err.response?.data?.error || "Failed to accept trip.");
-      });
+        toast.error(err.response?.data?.error || 'Failed to accept trip.');
+      })
+      .finally(() => setBusyOrderId(null));
   };
 
-  // Driver Mark Delivered
   const deliverTask = (id) => {
-    const loadingToast = toast.loading("Confirming customer delivery...");
-    axiosInstance.put(`/order-dtls/driver/deliver/${id}`)
+    if (busyOrderId) return;
+    setBusyOrderId(id);
+    const loadingToast = toast.loading('Confirming customer handover...');
+    axiosInstance
+      .put(`/order-dtls/driver/deliver/${id}`)
       .then(() => {
         toast.dismiss(loadingToast);
-        toast.success("Order Delivered! ₹45 credited to your wallet. 🎉");
+        toast.success('Order delivered! ₹45 credited to your wallet.');
         fetchAvailableTasks();
         fetchEarnings();
       })
       .catch((err) => {
         toast.dismiss(loadingToast);
-        toast.error(err.response?.data?.error || "Failed to update status.");
-      });
+        toast.error(err.response?.data?.error || 'Failed to mark delivered.');
+      })
+      .finally(() => setBusyOrderId(null));
   };
+
+  const handleLogout = async () => {
+    try {
+      if (localStorage.getItem('token')) {
+        await axiosInstance.post('/register/logout');
+      }
+    } catch {
+      // Clear local session regardless
+    }
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    localStorage.removeItem('role');
+    toast('Signed out of Fleet Terminal');
+    navigate('/driver/login');
+  };
+
+  const unassignedOrders = useMemo(
+    () => availableOrders.filter((o) => !(o.driverUname || o.driver_uname)),
+    [availableOrders]
+  );
+
+  const myActiveTrips = useMemo(
+    () =>
+      availableOrders.filter((o) => {
+        const d = o.driverUname || o.driver_uname;
+        const st = (o.orderStatus || o.order_status || '').toUpperCase();
+        return d === driverUname && st !== 'DELIVERED' && st !== 'CANCELLED';
+      }),
+    [availableOrders, driverUname]
+  );
+
+  const completedTripsList = useMemo(
+    () => (Array.isArray(earnings.trips) ? earnings.trips : []),
+    [earnings]
+  );
+
+  const displayedOrders = activeTab === 'available' ? unassignedOrders : myActiveTrips;
 
   return (
-    <div style={{ padding: '30px 20px', maxWidth: '1200px', margin: '0 auto', minHeight: '85vh' }}>
-      {/* Header & Status Toggle */}
-      <div style={{ background: 'var(--card-bg)', borderRadius: '24px', padding: '28px 32px', border: '1px solid #f59e0b', marginBottom: '24px', boxShadow: '0 4px 20px rgba(0,0,0,0.05)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '15px' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '2rem' }}>🛵</span>
-            <div>
-              <h2 style={{ margin: 0, fontWeight: 900, color: 'var(--text-color)' }}>Delivery Partner Portal</h2>
-              <p style={{ margin: '2px 0 0', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-                Logged in as @<strong>{driverUname}</strong>
-              </p>
+    <div
+      className="bg-[#fff8ef] text-[#1e1b15] min-h-screen flex flex-col antialiased selection:bg-[#C20019] selection:text-white"
+      style={{ fontFamily: '"Plus Jakarta Sans", sans-serif' }}
+    >
+      {/* FIXED EDITORIAL BOTANICAL HEADER */}
+      <header className="fixed top-0 left-0 right-0 z-50 bg-[#fff8ef]/95 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-b border-[#eee7dc]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 h-20 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-4 cursor-pointer" onClick={() => navigate('/')}>
+            <BrandLogo size="md" />
+            <span className="hidden sm:inline-block font-mono text-[11px] uppercase tracking-widest px-2.5 py-1 rounded-full bg-[#faf3e8] border border-[#eee7dc] text-[#5d3f3d] font-bold">
+              Fleet Terminal
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {/* Online / Offline Duty Pill */}
+            <button
+              type="button"
+              onClick={() => {
+                setIsOnline((prev) => {
+                  const next = !prev;
+                  toast(next ? 'Duty status: Online & receiving pickups' : 'Duty status: Paused (Offline)');
+                  return next;
+                });
+              }}
+              className={`px-3.5 py-2 rounded-full text-xs font-mono font-bold uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer border ${
+                isOnline
+                  ? 'bg-[#d9e7c9] text-[#141e0c] border-[#8E9982]'
+                  : 'bg-[#ffdad6] text-[#930010] border-[#e6bdb9]'
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${isOnline ? 'bg-[#3f4b35] animate-pulse' : 'bg-[#C20019]'}`}
+              ></span>
+              <span>{isOnline ? 'Online' : 'Offline'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                fetchAvailableTasks();
+                fetchEarnings();
+                toast.success('Dispatch queue synced');
+              }}
+              aria-label="Sync Dispatch"
+              className="p-2 rounded-full bg-[#faf3e8] hover:bg-[#eee7dc] border border-[#eee7dc] text-[#191816] cursor-pointer flex items-center justify-center"
+            >
+              <span className="material-symbols-outlined text-[19px]">refresh</span>
+            </button>
+
+            {/* Profile Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setIsProfileOpen((prev) => !prev)}
+                className="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-[#faf3e8] border border-[#eee7dc] hover:bg-[#f4ede2] cursor-pointer"
+              >
+                <div className="w-8 h-8 rounded-full bg-[#C20019] text-white flex items-center justify-center font-mono text-xs font-bold">
+                  {driverUname.slice(0, 2).toUpperCase()}
+                </div>
+                <span className="hidden md:inline font-mono text-xs font-semibold text-[#191816]">
+                  {driverUname}
+                </span>
+                <span className="material-symbols-outlined text-base text-[#5d3f3d]">expand_more</span>
+              </button>
+
+              {isProfileOpen && (
+                <div className="absolute right-0 mt-2 w-52 bg-white border border-[#eee7dc] rounded-2xl shadow-lg py-2 z-50">
+                  <div className="px-4 py-2 border-b border-[#eee7dc]">
+                    <div className="text-xs font-bold text-[#191816]">@{driverUname}</div>
+                    <div className="text-[11px] font-mono text-[#3f4b35] uppercase">Active Fleet Courier</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsProfileOpen(false);
+                      navigate('/');
+                    }}
+                    className="w-full text-left px-4 py-2 text-xs text-[#1e1b15] hover:bg-[#faf3e8] flex items-center gap-2 cursor-pointer bg-transparent border-0"
+                  >
+                    <span className="material-symbols-outlined text-base">storefront</span> Browse Storefront
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsProfileOpen(false);
+                      navigate('/account');
+                    }}
+                    className="w-full text-left px-4 py-2 text-xs text-[#1e1b15] hover:bg-[#faf3e8] flex items-center gap-2 cursor-pointer bg-transparent border-0"
+                  >
+                    <span className="material-symbols-outlined text-base">person</span> Member Account
+                  </button>
+                  <div className="border-t border-[#eee7dc] my-1"></div>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="w-full text-left px-4 py-2 text-xs text-[#C20019] font-bold hover:bg-[#ffdad6]/50 flex items-center gap-2 cursor-pointer bg-transparent border-0"
+                  >
+                    <span className="material-symbols-outlined text-base">logout</span> Sign Out
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
+      </header>
 
-        {/* Online Switch */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', background: 'var(--input-bg)', padding: '10px 18px', borderRadius: '16px', border: '1px solid var(--border-color)' }}>
-          <span style={{ fontWeight: '700', color: isOnline ? '#10b981' : '#ef4444', fontSize: '0.95rem' }}>
-            {isOnline ? '🟢 ONLINE & AVAILABLE' : '🔴 OFFLINE'}
-          </span>
-          <button 
-            onClick={() => setIsOnline(!isOnline)} 
-            style={{ 
-              padding: '8px 16px', borderRadius: '10px', border: 'none', 
-              background: isOnline ? '#ef4444' : '#10b981', color: '#fff', 
-              fontWeight: '800', cursor: 'pointer', fontSize: '0.85rem' 
-            }}
-          >
-            {isOnline ? 'Go Offline' : 'Go Online'}
-          </button>
-        </div>
-      </div>
+      {/* MAIN WORKSPACE */}
+      <main className="max-w-7xl w-full mx-auto px-4 sm:px-8 pt-28 pb-24 flex-1 space-y-8">
+        {/* Welcome & Status Banner */}
+        <section className="bg-white rounded-3xl border border-[#eee7dc] p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-1.5">
+            <span className="font-mono text-[11px] uppercase tracking-widest text-[#C20019] font-bold">
+              Zayka Courier Command
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-serif font-bold text-[#191816] tracking-tight">
+              Welcome back, {driverUname}
+            </h1>
+            <p className="text-xs sm:text-sm text-[#5d3f3d]">
+              {isOnline
+                ? 'Live dispatch queue auto-refreshes every 10 seconds with nearby kitchen pickups.'
+                : 'Your fleet radio is paused. Switch Online to receive dispatch requests.'}
+            </p>
+          </div>
 
-      {/* Driver Wallet & Trip Stats */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '28px' }}>
-        <div style={{ background: 'var(--card-bg)', borderRadius: '20px', padding: '20px', border: '1px solid var(--border-color)', boxShadow: '0 2px 10px rgba(0,0,0,0.04)', textAlign: 'center' }}>
-          <div style={{ fontSize: '1.8rem' }}>📦</div>
-          <div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#f59e0b', marginTop: '4px' }}>{earnings.completedTrips}</div>
-          <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: '600' }}>Completed Deliveries</div>
-        </div>
-
-        <div style={{ background: 'var(--card-bg)', borderRadius: '20px', padding: '20px', border: '1px solid var(--border-color)', boxShadow: '0 2px 10px rgba(0,0,0,0.04)', textAlign: 'center' }}>
-          <div style={{ fontSize: '1.8rem' }}>💰</div>
-          <div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#10b981', marginTop: '4px' }}>₹{Number(earnings.totalEarnings || 0).toFixed(0)}</div>
-          <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: '600' }}>Total Wallet Earnings</div>
-        </div>
-
-        <div style={{ background: 'var(--card-bg)', borderRadius: '20px', padding: '20px', border: '1px solid var(--border-color)', boxShadow: '0 2px 10px rgba(0,0,0,0.04)', textAlign: 'center' }}>
-          <div style={{ fontSize: '1.8rem' }}>⚡</div>
-          <div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#5227FF', marginTop: '4px' }}>₹45 / trip</div>
-          <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: '600' }}>Standard Delivery Payout</div>
-        </div>
-      </div>
-
-      {/* Available Delivery Requests */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-        <h4 style={{ fontWeight: 800, color: 'var(--text-color)', margin: 0 }}>📍 Nearby Orders for Delivery</h4>
-        <button onClick={fetchAvailableTasks} style={{ padding: '8px 16px', borderRadius: '10px', border: '1px solid var(--border-color)', background: 'var(--card-bg)', cursor: 'pointer', fontWeight: 600 }}>
-          🔄 Refresh Orders
-        </button>
-      </div>
-
-      {!isOnline ? (
-        <div style={{ background: 'var(--card-bg)', borderRadius: '24px', padding: '50px', textAlign: 'center', border: '1px solid var(--border-color)' }}>
-          <div style={{ fontSize: '3rem' }}>😴</div>
-          <h4 style={{ marginTop: '10px' }}>You are currently Offline</h4>
-          <p style={{ color: 'var(--text-muted)' }}>Switch status to "ONLINE" above to start accepting nearby delivery orders.</p>
-        </div>
-      ) : loading ? (
-        <div style={{ textAlign: 'center', padding: '40px' }}>
-          <div className="spinner-border text-warning" role="status" />
-          <p style={{ marginTop: '10px', color: 'var(--text-muted)' }}>Scanning for nearby pickup orders...</p>
-        </div>
-      ) : availableOrders.length === 0 ? (
-        <div style={{ background: 'var(--card-bg)', borderRadius: '24px', padding: '50px', textAlign: 'center', border: '1px solid var(--border-color)' }}>
-          <div style={{ fontSize: '3rem' }}>🔍</div>
-          <h4 style={{ marginTop: '10px' }}>No active orders ready for pickup</h4>
-          <p style={{ color: 'var(--text-muted)' }}>New orders will appear automatically as kitchens finish preparation.</p>
-        </div>
-      ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
-          {availableOrders.map((ord, idx) => {
-            const isMyTrip = ord.driverUname === driverUname;
-            const currentStatus = ord.orderStatus || ord.order_status || 'PAID';
-            const address = ord.deliveryAddress || ord.delivery_address || 'Customer Location';
-            const phone = ord.phoneNumber || ord.phone_number || 'N/A';
-            const orderId = ord.id || ord.ID;
-
-            return (
-              <div 
-                key={orderId || idx} 
-                style={{ 
-                  background: 'var(--card-bg)', borderRadius: '20px', padding: '24px', 
-                  border: isMyTrip ? '2px solid #10b981' : '1px solid var(--border-color)', 
-                  boxShadow: '0 4px 16px rgba(0,0,0,0.06)' 
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
-                  <div>
-                    <span style={{ fontSize: '0.75rem', background: '#fef3c7', color: '#b45309', padding: '3px 8px', borderRadius: '6px', fontWeight: '800' }}>
-                      #ORD-{orderId}
-                    </span>
-                    <h5 style={{ fontWeight: 800, color: 'var(--text-color)', margin: '8px 0 2px' }}>
-                      {ord.fname || ord.FNAME} × {ord.qty || ord.QTY}
-                    </h5>
-                  </div>
-                  <span style={{ fontWeight: 900, color: '#10b981', fontSize: '1.1rem' }}>+ ₹45</span>
-                </div>
-
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '14px', background: 'var(--input-bg)', padding: '12px', borderRadius: '12px' }}>
-                  <div>📍 <strong>Drop Address:</strong> {address}</div>
-                  <div style={{ marginTop: '4px' }}>📞 <strong>Customer Phone:</strong> {phone}</div>
-                  <div style={{ marginTop: '4px' }}>👤 <strong>Customer:</strong> {ord.uname || ord.UNAME}</div>
-                </div>
-
-                {/* TRIP ACTIONS */}
-                {currentStatus === 'OUT_FOR_DELIVERY' && isMyTrip ? (
-                  <button 
-                    onClick={() => deliverTask(orderId)}
-                    style={{ 
-                      width: '100%', padding: '12px', borderRadius: '12px', border: 'none', 
-                      background: '#10b981', color: '#fff', fontWeight: '800', fontSize: '0.95rem', cursor: 'pointer' 
-                    }}
-                  >
-                    ✅ Mark as Delivered (Earn ₹45)
-                  </button>
-                ) : (
-                  <button 
-                    onClick={() => acceptTask(orderId)}
-                    disabled={ord.driverUname && !isMyTrip}
-                    style={{ 
-                      width: '100%', padding: '12px', borderRadius: '12px', border: 'none', 
-                      background: ord.driverUname ? '#cbd5e1' : '#f59e0b', color: '#fff', 
-                      fontWeight: '800', fontSize: '0.95rem', cursor: 'pointer' 
-                    }}
-                  >
-                    {ord.driverUname ? 'Already Assigned' : '🛵 Accept Pickup Task'}
-                  </button>
-                )}
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="px-4 py-2.5 rounded-2xl bg-[#faf3e8] border border-[#eee7dc] flex items-center gap-2.5">
+              <span className="material-symbols-outlined text-[#3f4b35] text-xl">verified</span>
+              <div>
+                <div className="font-mono text-[10px] uppercase text-[#70675E]">Base Rate</div>
+                <div className="font-mono text-sm font-bold text-[#191816]">₹45 / Delivery</div>
               </div>
-            );
-          })}
-        </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsOnline((prev) => !prev)}
+              className={`px-5 py-3 rounded-2xl font-mono text-xs font-bold uppercase tracking-wider cursor-pointer transition shadow-sm border-0 ${
+                isOnline
+                  ? 'bg-[#191816] hover:bg-black text-white'
+                  : 'bg-[#C20019] hover:bg-[#950010] text-white'
+              }`}
+            >
+              {isOnline ? 'Pause Duty' : 'Go Online Now'}
+            </button>
+          </div>
+        </section>
+
+        {/* KPI SUMMARY CARDS */}
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="bg-white p-5 rounded-2xl border border-[#eee7dc] shadow-sm flex items-center justify-between">
+            <div>
+              <span className="font-mono text-[11px] uppercase tracking-wider text-[#70675E]">Completed Trips</span>
+              <div
+                className="text-3xl font-bold text-[#191816] mt-1"
+                style={{ fontFamily: '"Space Grotesk", sans-serif' }}
+              >
+                {earnings.completedTrips ?? 0}
+              </div>
+              <span className="text-xs text-[#3f4b35] font-medium">Verified handovers</span>
+            </div>
+            <div className="w-12 h-12 rounded-2xl bg-[#faf3e8] border border-[#eee7dc] flex items-center justify-center text-[#C20019]">
+              <span className="material-symbols-outlined text-2xl">package_2</span>
+            </div>
+          </div>
+
+          <div className="bg-white p-5 rounded-2xl border border-[#eee7dc] shadow-sm flex items-center justify-between">
+            <div>
+              <span className="font-mono text-[11px] uppercase tracking-wider text-[#70675E]">Wallet Earnings</span>
+              <div
+                className="text-3xl font-bold text-[#3f4b35] mt-1"
+                style={{ fontFamily: '"Space Grotesk", sans-serif' }}
+              >
+                ₹{Number(earnings.totalEarnings || 0).toLocaleString('en-IN')}
+              </div>
+              <span className="text-xs text-[#70675E] font-medium">Instant trip credit</span>
+            </div>
+            <div className="w-12 h-12 rounded-2xl bg-[#d9e7c9]/60 flex items-center justify-center text-[#3f4b35]">
+              <span className="material-symbols-outlined text-2xl">account_balance_wallet</span>
+            </div>
+          </div>
+
+          <div className="bg-white p-5 rounded-2xl border border-[#eee7dc] shadow-sm flex items-center justify-between">
+            <div>
+              <span className="font-mono text-[11px] uppercase tracking-wider text-[#70675E]">Active Queue</span>
+              <div
+                className="text-3xl font-bold text-[#C20019] mt-1"
+                style={{ fontFamily: '"Space Grotesk", sans-serif' }}
+              >
+                {myActiveTrips.length}{' '}
+                <span className="text-sm font-normal text-[#70675E]">
+                  / {unassignedOrders.length} open
+                </span>
+              </div>
+              <span className="text-xs text-[#70675E] font-medium">Assigned vs available</span>
+            </div>
+            <div className="w-12 h-12 rounded-2xl bg-[#C20019]/10 flex items-center justify-center text-[#C20019]">
+              <span className="material-symbols-outlined text-2xl">two_wheeler</span>
+            </div>
+          </div>
+        </section>
+
+        {/* PIPELINE TABS */}
+        <section className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 bg-[#faf3e8] p-1.5 rounded-2xl border border-[#eee7dc]">
+              {[
+                { id: 'available', label: `Available Pickups (${unassignedOrders.length})` },
+                { id: 'active', label: `My Active Trips (${myActiveTrips.length})` },
+                { id: 'history', label: `Trip History (${completedTripsList.length})` },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-4 py-2 rounded-xl font-mono text-xs font-bold uppercase tracking-wider cursor-pointer transition border-0 ${
+                    activeTab === tab.id
+                      ? 'bg-[#191816] text-white shadow-sm'
+                      : 'bg-transparent text-[#5d3f3d] hover:bg-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                fetchAvailableTasks();
+                fetchEarnings();
+              }}
+              className="px-4 py-2 rounded-xl bg-white hover:bg-[#faf3e8] border border-[#eee7dc] text-xs font-mono font-bold uppercase tracking-wider text-[#191816] flex items-center gap-1.5 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-base">sync</span>
+              <span>Refresh Queue</span>
+            </button>
+          </div>
+
+          {/* CONTENT BY TAB */}
+          {activeTab === 'history' ? (
+            completedTripsList.length === 0 ? (
+              <div className="bg-white rounded-3xl border border-[#eee7dc] p-12 text-center space-y-2">
+                <span className="material-symbols-outlined text-4xl text-[#B8B3A8]">history</span>
+                <h3 className="font-serif text-xl font-bold text-[#191816]">No Completed Trips Yet</h3>
+                <p className="text-xs text-[#70675E]">
+                  Accept an available pickup and confirm delivery to log earnings here.
+                </p>
+              </div>
+            ) : (
+              <div className="bg-white rounded-2xl border border-[#eee7dc] overflow-hidden shadow-sm">
+                <div className="divide-y divide-[#eee7dc]">
+                  {completedTripsList.map((trip, idx) => (
+                    <div key={trip.id || idx} className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-[#faf3e8] border border-[#eee7dc] text-[#191816]">
+                            #ORD-{trip.id}
+                          </span>
+                          <span className="font-bold text-sm text-[#191816]">
+                            {trip.fname} × {trip.qty || 1}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#70675E] truncate max-w-md">
+                          {trip.deliveryAddress || 'Customer Address'}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="px-2.5 py-1 rounded-full bg-[#d9e7c9] text-[#141e0c] font-mono text-[10px] font-bold uppercase">
+                          {(trip.orderStatus || 'PAID').toUpperCase()}
+                        </span>
+                        <span className="font-mono text-sm font-bold text-[#3f4b35]">
+                          +₹{Number(trip.driverEarning ?? 45).toFixed(0)}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )
+          ) : !isOnline ? (
+            <div className="bg-white rounded-3xl border border-[#eee7dc] p-12 text-center space-y-3">
+              <span className="material-symbols-outlined text-5xl text-[#C20019]">pause_circle</span>
+              <h3 className="font-serif text-2xl font-bold text-[#191816]">Fleet Radio Paused</h3>
+              <p className="text-xs sm:text-sm text-[#70675E] max-w-md mx-auto">
+                You are currently marked Offline. Switch back Online to receive live restaurant pickup requests.
+              </p>
+              <button
+                type="button"
+                onClick={() => setIsOnline(true)}
+                className="px-6 py-2.5 rounded-xl bg-[#C20019] hover:bg-[#950010] text-white font-mono text-xs font-bold uppercase tracking-wider cursor-pointer border-0"
+              >
+                Resume Online Duty
+              </button>
+            </div>
+          ) : loading ? (
+            <div className="bg-white rounded-3xl border border-[#eee7dc] p-12 text-center space-y-3">
+              <div className="w-8 h-8 border-4 border-[#C20019] border-t-transparent rounded-full animate-spin mx-auto"></div>
+              <p className="font-mono text-xs text-[#70675E] uppercase tracking-wider">
+                Scanning for nearby pickup orders...
+              </p>
+            </div>
+          ) : displayedOrders.length === 0 ? (
+            <div className="bg-white rounded-3xl border border-[#eee7dc] p-12 text-center space-y-2">
+              <span className="material-symbols-outlined text-5xl text-[#B8B3A8]">
+                {activeTab === 'available' ? 'inventory_2' : 'two_wheeler'}
+              </span>
+              <h3 className="font-serif text-xl font-bold text-[#191816]">
+                {activeTab === 'available' ? 'No Open Pickups Right Now' : 'No Active Trips Assigned'}
+              </h3>
+              <p className="text-xs text-[#70675E]">
+                {activeTab === 'available'
+                  ? 'New dispatch tickets will appear here automatically as kitchens prepare orders.'
+                  : 'Accept an order from Available Pickups to begin your route.'}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {displayedOrders.map((ord, idx) => {
+                const isMyTrip = (ord.driverUname || ord.driver_uname) === driverUname;
+                const currentStatus = (ord.orderStatus || ord.order_status || 'PAID').toUpperCase();
+                const address = ord.deliveryAddress || ord.delivery_address || 'Customer Location';
+                const phone = ord.phoneNumber || ord.phone_number || '';
+                const orderId = ord.id || ord.ID;
+                const assignedDriver = ord.driverUname || ord.driver_uname;
+
+                return (
+                  <article
+                    key={orderId || idx}
+                    className={`bg-white rounded-2xl p-6 flex flex-col justify-between gap-4 shadow-sm transition-all ${
+                      isMyTrip ? 'border-2 border-[#3f4b35]' : 'border border-[#eee7dc]'
+                    }`}
+                  >
+                    <div className="space-y-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#faf3e8] border border-[#eee7dc] text-[#950010]">
+                              #ORD-{orderId}
+                            </span>
+                            <span className="font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-[#eee7dc] text-[#191816]">
+                              {currentStatus.replace(/_/g, ' ')}
+                            </span>
+                          </div>
+                          <h3 className="font-bold text-base text-[#191816] mt-2">
+                            {ord.fname || ord.FNAME} × {ord.qty || ord.QTY || 1}
+                          </h3>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-lg bg-[#d9e7c9] text-[#141e0c] font-mono text-xs font-bold shrink-0">
+                          +₹45
+                        </span>
+                      </div>
+
+                      <div className="bg-[#faf3e8] rounded-xl p-3.5 border border-[#eee7dc] space-y-2 text-xs text-[#5d3f3d]">
+                        <div className="flex items-start gap-2">
+                          <span className="material-symbols-outlined text-[16px] text-[#C20019] shrink-0 mt-0.5">
+                            location_on
+                          </span>
+                          <div>
+                            <span className="font-bold text-[#191816] block">Drop Destination</span>
+                            <span>{address}</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-1 border-t border-[#eee7dc]">
+                          <span className="flex items-center gap-1.5">
+                            <span className="material-symbols-outlined text-[15px] text-[#70675E]">person</span>
+                            <span className="font-semibold text-[#191816]">{ord.uname || ord.UNAME}</span>
+                          </span>
+                          {phone ? (
+                            <a
+                              href={`tel:${phone}`}
+                              className="flex items-center gap-1 font-mono font-bold text-[#C20019] hover:underline no-underline"
+                            >
+                              <span className="material-symbols-outlined text-[14px]">call</span>
+                              <span>{phone}</span>
+                            </a>
+                          ) : (
+                            <span className="font-mono text-[11px] text-[#70675E]">No phone</span>
+                          )}
+                        </div>
+
+                        {ord.notes && (
+                          <div className="pt-1 border-t border-[#eee7dc] text-[11px] italic text-[#70675E]">
+                            Note: {ord.notes}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {currentStatus === 'OUT_FOR_DELIVERY' && isMyTrip ? (
+                      <button
+                        type="button"
+                        disabled={busyOrderId === orderId}
+                        onClick={() => deliverTask(orderId)}
+                        className="w-full py-3 rounded-xl bg-[#3f4b35] hover:bg-[#2d3726] text-white font-mono text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer border-0 disabled:opacity-50"
+                      >
+                        <span className="material-symbols-outlined text-[17px]">check_circle</span>
+                        <span>Confirm Delivery Handover (+₹45)</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={Boolean(assignedDriver && !isMyTrip) || busyOrderId === orderId}
+                        onClick={() => acceptTask(orderId)}
+                        className={`w-full py-3 rounded-xl font-mono text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition border-0 ${
+                          assignedDriver && !isMyTrip
+                            ? 'bg-[#e8e1d5] text-[#70675E] cursor-not-allowed'
+                            : 'bg-[#C20019] hover:bg-[#950010] text-white cursor-pointer shadow-sm'
+                        }`}
+                      >
+                        <span className="material-symbols-outlined text-[17px]">two_wheeler</span>
+                        <span>{assignedDriver && !isMyTrip ? 'Already Assigned' : 'Accept Pickup Task'}</span>
+                      </button>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </main>
+
+      {/* MOBILE BOTTOM NAVIGATION */}
+      {isMobile && (
+        <nav className="fixed bottom-0 inset-x-0 z-50 bg-[#fff8ef]/95 backdrop-blur-xl border-t border-[#eee7dc] shadow-[0_-1px_8px_rgba(0,0,0,0.04)]">
+          <div className="flex justify-around items-center h-16 px-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab('available')}
+              className={`flex flex-col items-center justify-center flex-1 h-12 bg-transparent border-0 cursor-pointer ${
+                activeTab === 'available' ? 'text-[#C20019] font-bold' : 'text-[#5d3f3d]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-xl">local_shipping</span>
+              <span className="font-mono text-[10px] mt-0.5">Pickups ({unassignedOrders.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('active')}
+              className={`flex flex-col items-center justify-center flex-1 h-12 bg-transparent border-0 cursor-pointer ${
+                activeTab === 'active' ? 'text-[#C20019] font-bold' : 'text-[#5d3f3d]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-xl">two_wheeler</span>
+              <span className="font-mono text-[10px] mt-0.5">Active ({myActiveTrips.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('history')}
+              className={`flex flex-col items-center justify-center flex-1 h-12 bg-transparent border-0 cursor-pointer ${
+                activeTab === 'history' ? 'text-[#C20019] font-bold' : 'text-[#5d3f3d]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-xl">account_balance_wallet</span>
+              <span className="font-mono text-[10px] mt-0.5">Trips ({completedTripsList.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsOnline((prev) => !prev)}
+              className={`flex flex-col items-center justify-center flex-1 h-12 bg-transparent border-0 cursor-pointer ${
+                isOnline ? 'text-[#3f4b35] font-bold' : 'text-[#C20019] font-bold'
+              }`}
+            >
+              <span className="material-symbols-outlined text-xl">power_settings_new</span>
+              <span className="font-mono text-[10px] mt-0.5">{isOnline ? 'Online' : 'Offline'}</span>
+            </button>
+          </div>
+        </nav>
       )}
     </div>
   );

@@ -1,180 +1,242 @@
 import React, { useState } from 'react';
 import BrandLogo from '../common/BrandLogo';
 import { useNavigate } from 'react-router-dom';
-import Particles from '../common/Particles';
 import axiosInstance from '../../api/axiosInstance';
 import toast from 'react-hot-toast';
 
 function DriverRegister() {
-    const navigate = useNavigate();
-    const [user, setUser] = useState({ 
-        uname: "", 
-        pass: "", 
-        nm: "", 
-        email: "", 
-        phno: "",
-        role: "driver"
-    });
+  const navigate = useNavigate();
+  const [user, setUser] = useState({
+    uname: '',
+    pass: '',
+    nm: '',
+    email: '',
+    phno: '',
+    role: 'driver',
+  });
+  const [submitting, setSubmitting] = useState(false);
 
-    const addData = () => {
-        if (!user.uname.trim() || user.uname.trim().length > 20) {
-            toast.error("Driver username is required (max 20 characters).");
-            return;
-        }
-        if (!user.pass || user.pass.length < 6) {
-            toast.error("Password must be at least 6 characters.");
-            return;
-        }
-        if (!user.nm.trim()) {
-            toast.error("Full name is required.");
-            return;
-        }
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user.email.trim())) {
-            toast.error("Please enter a valid email address.");
-            return;
-        }
-        const cleanPhone = user.phno.replace(/\D/g, '');
-        if (cleanPhone.length < 10) {
-            toast.error("Please enter a valid 10-digit mobile number.");
-            return;
-        }
-        const loadingToast = toast.loading("Creating Delivery Partner account...");
-        axiosInstance.post("/register/add", { ...user, uname: user.uname.trim(), email: user.email.trim(), phno: cleanPhone })
-            .then(() => {
-                toast.dismiss(loadingToast);
-                toast.success("Delivery Account Created! Please Sign In.");
-                navigate('/driver/login');
-            })
-            .catch((err) => {
-                toast.dismiss(loadingToast);
-                const data = err.response?.data;
-                const firstFieldErr = data && typeof data === 'object' && !data.error && !data.message ? Object.values(data)[0] : null;
-                toast.error(data?.error || data?.message || firstFieldErr || "Registration Failed. Please check your details.");
-            });
-    };
+  const addData = (e) => {
+    if (e) e.preventDefault();
+    if (!user.uname.trim() || user.uname.trim().length > 20) {
+      toast.error('Driver username is required (max 20 characters).');
+      return;
+    }
+    if (!user.pass || user.pass.length < 6) {
+      toast.error('Password must be at least 6 characters.');
+      return;
+    }
+    if (!user.nm.trim()) {
+      toast.error('Full name is required.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user.email.trim())) {
+      toast.error('Please enter a valid email address.');
+      return;
+    }
+    const cleanPhone = user.phno.replace(/\D/g, '');
+    if (cleanPhone.length < 10) {
+      toast.error('Please enter a valid 10-digit mobile number.');
+      return;
+    }
 
-    return (
-        <div style={{ 
-            minHeight: '100vh', 
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'center', 
-            position: 'relative',
-            overflow: 'hidden',
-            backgroundColor: 'var(--bg-color)',
-            padding: '40px 20px' 
-        }}>
-            <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 1 }}>
-                <Particles
-                    particleColors={["#f59e0b", "#d97706", "#6c757d"]}
-                    particleCount={180}
-                    particleSpread={15}
-                    speed={0.4}
-                    particleBaseSize={120}
-                    moveParticlesOnHover={true}
-                    alphaParticles={true}
-                    disableRotation={false}
-                />
+    setSubmitting(true);
+    const loadingToast = toast.loading('Creating Delivery Partner account...');
+    axiosInstance
+      .post('/register/add', {
+        ...user,
+        uname: user.uname.trim(),
+        email: user.email.trim(),
+        phno: cleanPhone,
+      })
+      .then(() => {
+        toast.dismiss(loadingToast);
+        toast.success('Delivery Partner account created! Please sign in.');
+        navigate('/driver/login');
+      })
+      .catch((err) => {
+        toast.dismiss(loadingToast);
+        const data = err.response?.data;
+        const firstFieldErr =
+          data && typeof data === 'object' && !data.error && !data.message
+            ? Object.values(data)[0]
+            : null;
+        toast.error(
+          data?.error || data?.message || firstFieldErr || 'Registration failed. Please check your details.'
+        );
+      })
+      .finally(() => setSubmitting(false));
+  };
+
+  return (
+    <div className="min-h-screen w-full bg-[#FAF5ED] text-[#1c1917] flex flex-col justify-between selection:bg-[#C20019] selection:text-white antialiased">
+      <header className="w-full max-w-6xl mx-auto px-6 py-5 flex items-center justify-between">
+        <BrandLogo size="lg" />
+        <button
+          type="button"
+          onClick={() => navigate('/driver/login')}
+          className="text-xs font-mono font-bold uppercase tracking-wider text-[#70675E] hover:text-[#C20019] transition-colors bg-transparent border-0 cursor-pointer"
+        >
+          Already Registered? Sign In &rarr;
+        </button>
+      </header>
+
+      <main className="flex-1 flex flex-col items-center justify-center px-4 py-6">
+        <div className="w-full max-w-[520px] flex flex-col items-center">
+          <div className="text-center mb-6 space-y-2.5">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#3f4b35]/10 text-[#3f4b35] font-mono text-[10px] font-bold uppercase tracking-widest border border-[#3f4b35]/20">
+              <span className="material-symbols-outlined text-[14px]">bolt</span>
+              <span>₹45+ / Trip • Instant Credit</span>
             </div>
+            <h1 className="text-3xl md:text-4xl font-serif font-normal tracking-tight text-[#191816]">
+              Join the Zayka Fleet
+            </h1>
+            <p className="text-xs md:text-sm text-[#70675E] max-w-md mx-auto leading-relaxed">
+              Onboard as an artisanal delivery valet. Deliver warm culinary orders and earn transparently per trip.
+            </p>
+          </div>
 
-            <div className="absolute top-5 left-1/2 -translate-x-1/2 lg:left-6 lg:translate-x-0" style={{ zIndex: 3 }}>
-                <BrandLogo size="lg" />
-            </div>
+          <section className="w-full bg-white rounded-[2rem] border border-[#eee4d6] shadow-[0_12px_45px_-10px_rgba(110,90,70,0.08)] p-7 md:p-9">
+            <form onSubmit={addData} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-mono font-bold uppercase tracking-widest text-[#70675E] mb-1.5">
+                    Driver Username *
+                  </label>
+                  <div className="relative flex items-center">
+                    <span className="material-symbols-outlined text-[17px] text-[#70675E] absolute left-3 pointer-events-none">
+                      badge
+                    </span>
+                    <input
+                      type="text"
+                      required
+                      maxLength={20}
+                      placeholder="driver_arjun"
+                      value={user.uname}
+                      onChange={(e) => setUser({ ...user, uname: e.target.value })}
+                      className="w-full bg-[#F6EFE2] text-[#191816] text-sm pl-9 pr-3 py-3 rounded-xl border border-[#E7DDCE] focus:border-[#191816] outline-none"
+                    />
+                  </div>
+                </div>
 
-            <div className="container p-5 shadow-sm" style={{ 
-                maxWidth: "460px", 
-                width: "90%", 
-                backgroundColor: 'var(--card-bg)',
-                borderRadius: '24px',
-                border: '1px solid #f59e0b',
-                zIndex: 2,
-                position: 'relative'
-            }}>
-                <div className="d-flex align-items-center gap-2 mb-2">
-                    <span style={{ fontSize: '26px' }}>🛵</span>
-                    <h2 style={{ fontWeight: '800', marginBottom: 0, color: 'var(--text-color)', letterSpacing: '-0.5px' }}>Delivery Partner</h2>
+                <div>
+                  <label className="block text-[10px] font-mono font-bold uppercase tracking-widest text-[#70675E] mb-1.5">
+                    Full Name *
+                  </label>
+                  <div className="relative flex items-center">
+                    <span className="material-symbols-outlined text-[17px] text-[#70675E] absolute left-3 pointer-events-none">
+                      person
+                    </span>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Arjun Rao"
+                      value={user.nm}
+                      onChange={(e) => setUser({ ...user, nm: e.target.value })}
+                      className="w-full bg-[#F6EFE2] text-[#191816] text-sm pl-9 pr-3 py-3 rounded-xl border border-[#E7DDCE] focus:border-[#191816] outline-none"
+                    />
+                  </div>
                 </div>
-                <p style={{ fontSize: '13px', color: '#f59e0b', fontWeight: 'bold', marginBottom: '25px' }}>
-                    Join our delivery fleet & earn per delivery
-                </p>
+              </div>
 
-                <div className="mb-2">
-                    <input 
-                        type="text" 
-                        className="form-control" 
-                        style={{ height: '52px', borderRadius: '12px', border: '1px solid var(--border-color)', backgroundColor: 'var(--input-bg)', color: 'var(--text-color)' }}
-                        placeholder="Driver Username" 
-                        value={user.uname}
-                        onChange={(e) => setUser({...user, uname: e.target.value})} 
-                    />
+              <div>
+                <label className="block text-[10px] font-mono font-bold uppercase tracking-widest text-[#70675E] mb-1.5">
+                  Email Address *
+                </label>
+                <div className="relative flex items-center">
+                  <span className="material-symbols-outlined text-[17px] text-[#70675E] absolute left-3 pointer-events-none">
+                    mail
+                  </span>
+                  <input
+                    type="email"
+                    required
+                    placeholder="arjun.fleet@zayka.kitchen"
+                    value={user.email}
+                    onChange={(e) => setUser({ ...user, email: e.target.value })}
+                    className="w-full bg-[#F6EFE2] text-[#191816] text-sm pl-9 pr-3 py-3 rounded-xl border border-[#E7DDCE] focus:border-[#191816] outline-none"
+                  />
                 </div>
-                <div className="mb-2">
-                    <input 
-                        type="password" 
-                        className="form-control" 
-                        style={{ height: '52px', borderRadius: '12px', border: '1px solid var(--border-color)', backgroundColor: 'var(--input-bg)', color: 'var(--text-color)' }}
-                        placeholder="Password" 
-                        value={user.pass}
-                        onChange={(e) => setUser({...user, pass: e.target.value})} 
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-mono font-bold uppercase tracking-widest text-[#70675E] mb-1.5">
+                    Mobile Number *
+                  </label>
+                  <div className="relative flex items-center">
+                    <span className="material-symbols-outlined text-[17px] text-[#70675E] absolute left-3 pointer-events-none">
+                      call
+                    </span>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="9876543210"
+                      value={user.phno}
+                      onChange={(e) => setUser({ ...user, phno: e.target.value })}
+                      className="w-full bg-[#F6EFE2] text-[#191816] text-sm pl-9 pr-3 py-3 rounded-xl border border-[#E7DDCE] focus:border-[#191816] outline-none"
                     />
+                  </div>
                 </div>
-                <div className="mb-2">
-                    <input 
-                        type="text" 
-                        className="form-control" 
-                        style={{ height: '52px', borderRadius: '12px', border: '1px solid var(--border-color)', backgroundColor: 'var(--input-bg)', color: 'var(--text-color)' }}
-                        placeholder="Full Name" 
-                        value={user.nm}
-                        onChange={(e) => setUser({...user, nm: e.target.value})} 
+
+                <div>
+                  <label className="block text-[10px] font-mono font-bold uppercase tracking-widest text-[#70675E] mb-1.5">
+                    Password (min 6 chars) *
+                  </label>
+                  <div className="relative flex items-center">
+                    <span className="material-symbols-outlined text-[17px] text-[#70675E] absolute left-3 pointer-events-none">
+                      lock
+                    </span>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      placeholder="••••••••"
+                      value={user.pass}
+                      onChange={(e) => setUser({ ...user, pass: e.target.value })}
+                      className="w-full bg-[#F6EFE2] text-[#191816] text-sm pl-9 pr-3 py-3 rounded-xl border border-[#E7DDCE] focus:border-[#191816] outline-none"
                     />
+                  </div>
                 </div>
-                <div className="mb-2">
-                    <input 
-                        type="email" 
-                        className="form-control" 
-                        style={{ height: '52px', borderRadius: '12px', border: '1px solid var(--border-color)', backgroundColor: 'var(--input-bg)', color: 'var(--text-color)' }}
-                        placeholder="Email Address" 
-                        value={user.email}
-                        onChange={(e) => setUser({...user, email: e.target.value})} 
-                    />
-                </div>
-                <div className="mb-4">
-                    <input 
-                        type="text" 
-                        className="form-control" 
-                        style={{ height: '52px', borderRadius: '12px', border: '1px solid var(--border-color)', backgroundColor: 'var(--input-bg)', color: 'var(--text-color)' }}
-                        placeholder="Mobile Phone Number" 
-                        value={user.phno}
-                        onChange={(e) => setUser({...user, phno: e.target.value})} 
-                    />
-                </div>
-                
-                <button 
-                    className="btn w-100" 
-                    onClick={addData}
-                    style={{ 
-                        backgroundColor: '#f59e0b', 
-                        color: 'white', 
-                        fontWeight: '700', 
-                        height: '52px',
-                        borderRadius: '12px',
-                        fontSize: '1.1rem'
-                    }}
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full mt-2 bg-[#C20019] hover:bg-[#950010] active:scale-[0.99] text-white font-mono text-xs font-bold uppercase tracking-widest py-4 px-6 rounded-xl flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer disabled:opacity-60"
+              >
+                <span className="material-symbols-outlined text-[18px]">two_wheeler</span>
+                <span>{submitting ? 'Creating Partner Profile...' : 'Register Fleet Partner'}</span>
+              </button>
+            </form>
+
+            <div className="mt-6 pt-5 border-t border-[#eee4d6] text-center space-y-2">
+              <p className="text-xs text-[#70675E]">
+                Already part of the fleet?{' '}
+                <button
+                  type="button"
+                  onClick={() => navigate('/driver/login')}
+                  className="font-mono font-bold text-[#C20019] hover:text-[#950010] underline underline-offset-4 bg-transparent border-0 cursor-pointer"
                 >
-                    Register Delivery Partner
+                  SIGN IN HERE
                 </button>
-                
-                <div style={{ marginTop: '20px', textAlign: 'center' }}>
-                    <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '6px' }}>
-                        Already registered? <a href="/driver/login" style={{ color: '#f59e0b', fontWeight: '700', textDecoration: 'none' }}>Sign In here</a>
-                    </p>
-                    <a href="/login" style={{ fontSize: '12px', color: 'var(--text-muted)', textDecoration: 'none' }}>
-                        &larr; Switch to Customer Portal
-                    </a>
-                </div>
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('/login')}
+                className="text-[11px] font-mono text-[#70675E] hover:text-[#191816] bg-transparent border-0 cursor-pointer"
+              >
+                &larr; Switch to Customer Portal
+              </button>
             </div>
+          </section>
         </div>
-    );
+      </main>
+
+      <footer className="py-5 text-center text-[11px] font-mono text-[#70675E]">
+        Zayka Artisanal Fleet Onboarding
+      </footer>
+    </div>
+  );
 }
 
 export default DriverRegister;

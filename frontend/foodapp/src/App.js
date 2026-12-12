@@ -90,8 +90,9 @@ function App() {
   ].includes(location.pathname);
   const isMenuPage = location.pathname.startsWith("/category/") || location.pathname.startsWith("/restaurant/");
   const isMerchantDashboard = location.pathname === "/foodlist" || location.pathname === "/merchant/dashboard";
+  const isDriverDashboard = location.pathname === "/driver/dashboard";
 
-  const showGrainient = auth && !isHomePage && !isAuthPage && !isAccountPage && !isCartOrCheckoutPage && !isMenuPage && !isMerchantDashboard;
+  const showGrainient = auth && !isHomePage && !isAuthPage && !isAccountPage && !isCartOrCheckoutPage && !isMenuPage && !isMerchantDashboard && !isDriverDashboard;
 
   // THEME STATE LOGIC (Default to Light Mode, Check LocalStorage)
   const [isDarkTheme, setIsDarkTheme] = useState(() => {
@@ -145,19 +146,19 @@ function App() {
         </div>
       )}
 
-      {/* 2. DYNAMIC NAVIGATION SELECTION (Inner pages only, excluding Home, Account, Cart, Checkout, Menus, and Merchant Dashboard) */}
-      {(auth && !isHomePage && !isAccountPage && !isCartOrCheckoutPage && !isMenuPage && !isMerchantDashboard) && (isMerchantOrAdmin ?
+      {/* 2. DYNAMIC NAVIGATION SELECTION (Inner pages only, excluding Home, Account, Cart, Checkout, Menus, Merchant Dashboard, and Driver Dashboard) */}
+      {(auth && !isHomePage && !isAccountPage && !isCartOrCheckoutPage && !isMenuPage && !isMerchantDashboard && !isDriverDashboard) && (isMerchantOrAdmin ?
         <Nav toggleTheme={toggleTheme} isDark={isDarkTheme} searchQuery={searchQuery} setSearchQuery={setSearchQuery} isHomePage={isHomePage} /> :
         <NavClient toggleTheme={toggleTheme} isDark={isDarkTheme} searchQuery={searchQuery} setSearchQuery={setSearchQuery} isHomePage={isHomePage} />
       )}
 
       <div className="container-fluid main-content-area" style={{ 
-        paddingTop: auth ? ((isHomePage || isAccountPage || isCartOrCheckoutPage || isMenuPage || isMerchantDashboard) ? '0' : '180px') : '0', 
-        paddingLeft: (isHomePage || isAuthPage || isAccountPage || isCartOrCheckoutPage || isMenuPage || isMerchantDashboard) ? '0' : '15px',
-        paddingRight: (isHomePage || isAuthPage || isAccountPage || isCartOrCheckoutPage || isMenuPage || isMerchantDashboard) ? '0' : '15px',
+        paddingTop: auth ? ((isHomePage || isAccountPage || isCartOrCheckoutPage || isMenuPage || isMerchantDashboard || isDriverDashboard) ? '0' : '180px') : '0', 
+        paddingLeft: (isHomePage || isAuthPage || isAccountPage || isCartOrCheckoutPage || isMenuPage || isMerchantDashboard || isDriverDashboard) ? '0' : '15px',
+        paddingRight: (isHomePage || isAuthPage || isAccountPage || isCartOrCheckoutPage || isMenuPage || isMerchantDashboard || isDriverDashboard) ? '0' : '15px',
         position: 'relative', 
         zIndex: 1, 
-        minHeight: (isHomePage || isAccountPage || isCartOrCheckoutPage || isMenuPage || isMerchantDashboard) ? '100vh' : 'auto' 
+        minHeight: (isHomePage || isAccountPage || isCartOrCheckoutPage || isMenuPage || isMerchantDashboard || isDriverDashboard) ? '100vh' : 'auto' 
       }}>
         <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm text-stone-600">Loading...</div>}>
         <Routes>
