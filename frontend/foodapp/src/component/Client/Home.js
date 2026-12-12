@@ -8,6 +8,7 @@ import DesktopFoodContent from './desktop/DesktopFoodContent';
 import DesktopQuickOrderContent from './desktop/DesktopQuickOrderContent';
 import { isLoggedIn, requireLogin } from '../common/authGuard';
 import useVoiceRecognition from '../common/useVoiceRecognition';
+import { HERO_BANNER, CUISINE_CATEGORIES, FALLBACK_RESTAURANTS } from './homeMedia';
 
 const FALLBACK_DISH_IMAGE = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80";
 
@@ -462,7 +463,48 @@ function Home() {
                   </div>
                 </div>
 
-                {/* 3. WHAT'S ON YOUR MIND? CATEGORY SECTION */}
+                {/* 2B. SHARED HOME HERO BANNER (matches Desktop HeroShowcase) */}
+                <div className="px-margin pt-space-md">
+                  <section className="relative overflow-hidden rounded-2xl bg-ink text-oat-50 border border-sandborder/30 shadow-card">
+                    <div className="relative h-44 w-full overflow-hidden">
+                      <img
+                        alt={HERO_BANNER.imageAlt}
+                        className="w-full h-full object-cover object-center"
+                        src={HERO_BANNER.imageUrl}
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/60 to-transparent"></div>
+                      <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-crimson text-white text-[9px] font-bold uppercase tracking-widest">
+                        <span>{HERO_BANNER.badge}</span>
+                      </div>
+                    </div>
+                    <div className="p-4 space-y-2.5">
+                      <h2 className="text-xl font-serif font-bold text-white tracking-tight leading-snug">
+                        {HERO_BANNER.titleLine1}{' '}
+                        <span className="italic font-normal text-oat-200">{HERO_BANNER.titleLine2}</span>
+                      </h2>
+                      <p className="text-xs text-oat-300 font-light leading-relaxed">
+                        {HERO_BANNER.subtitle}
+                      </p>
+                      <div className="pt-1 flex flex-wrap items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => document.getElementById('mobile-top-rated-restaurants')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                          className="px-4 py-2 bg-crimson hover:bg-crimson-dark text-white rounded-xl text-[11px] font-bold uppercase tracking-widest shadow-sm cursor-pointer"
+                        >
+                          Order Now →
+                        </button>
+                        <div className="flex items-center gap-1.5 border border-dashed border-oat-400/50 bg-white/5 px-2.5 py-1.5 rounded-xl text-[11px] text-oat-200">
+                          <span className="text-ink-faint font-mono text-[10px]">CODE:</span>
+                          <span className="font-bold tracking-wider text-white">
+                            {activeCoupons[0]?.code || 'WELCOME50'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+
+                {/* 3. WHAT'S ON YOUR MIND? CATEGORY SECTION (identical to Desktop) */}
                 <div className="pt-space-xl flex flex-col">
                   <div className="px-margin flex items-center justify-between">
                     <div>
@@ -472,74 +514,29 @@ function Home() {
                   </div>
                   {/* Category Circular Carousel */}
                   <div className="flex items-center gap-space-md overflow-x-auto px-margin pt-space-md pb-2 no-scrollbar">
-                    {/* Pizzas */}
-                    <div className="shrink-0 flex flex-col items-center gap-1.5 cursor-pointer group active:scale-95 transition-transform" onClick={() => navigate('/category/pizzas')}>
-                      <div className="w-16 h-16 rounded-full p-1 bg-surface-container-lowest shadow-sm border border-surface-dim/60 group-hover:border-secondary transition-colors">
-                        <div className="w-full h-full rounded-full overflow-hidden">
-                          <img alt="Pizzas" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300" src="https://images.unsplash.com/photo-1604382355076-af4b0eb60143?auto=format&fit=crop&w=600&q=80" />
+                    {CUISINE_CATEGORIES.map((cat) => (
+                      <div
+                        key={cat.slug}
+                        className="shrink-0 flex flex-col items-center gap-1.5 cursor-pointer group active:scale-95 transition-transform"
+                        onClick={() => navigate(`/category/${cat.slug}`)}
+                      >
+                        <div className="w-16 h-16 rounded-full p-1 bg-surface-container-lowest shadow-sm border border-surface-dim/60 group-hover:border-secondary transition-colors">
+                          <div className="w-full h-full rounded-full overflow-hidden">
+                            <img
+                              alt={cat.label}
+                              className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+                              src={cat.img}
+                            />
+                          </div>
                         </div>
+                        <span className="font-body-sm text-[13px] font-medium text-on-surface">{cat.label}</span>
                       </div>
-                      <span className="font-body-sm text-[13px] font-medium text-on-surface">Pizzas</span>
-                    </div>
-                    {/* Biryani */}
-                    <div className="shrink-0 flex flex-col items-center gap-1.5 cursor-pointer group active:scale-95 transition-transform" onClick={() => navigate('/category/biryani')}>
-                      <div className="w-16 h-16 rounded-full p-1 bg-surface-container-lowest shadow-sm border border-surface-dim/60 group-hover:border-secondary transition-colors">
-                        <div className="w-full h-full rounded-full overflow-hidden">
-                          <img alt="Biryani" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300" src="https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=600&q=80" />
-                        </div>
-                      </div>
-                      <span className="font-body-sm text-[13px] font-medium text-on-surface">Biryani</span>
-                    </div>
-                    {/* Burgers */}
-                    <div className="shrink-0 flex flex-col items-center gap-1.5 cursor-pointer group active:scale-95 transition-transform" onClick={() => navigate('/category/burgers')}>
-                      <div className="w-16 h-16 rounded-full p-1 bg-surface-container-lowest shadow-sm border border-surface-dim/60 group-hover:border-secondary transition-colors">
-                        <div className="w-full h-full rounded-full overflow-hidden">
-                          <img alt="Burgers" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300" src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80" />
-                        </div>
-                      </div>
-                      <span className="font-body-sm text-[13px] font-medium text-on-surface">Burgers</span>
-                    </div>
-                    {/* Cakes */}
-                    <div className="shrink-0 flex flex-col items-center gap-1.5 cursor-pointer group active:scale-95 transition-transform" onClick={() => navigate('/category/cakes')}>
-                      <div className="w-16 h-16 rounded-full p-1 bg-surface-container-lowest shadow-sm border border-surface-dim/60 group-hover:border-secondary transition-colors">
-                        <div className="w-full h-full rounded-full overflow-hidden">
-                          <img alt="Cakes" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300" src="https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=600&q=80" />
-                        </div>
-                      </div>
-                      <span className="font-body-sm text-[13px] font-medium text-on-surface">Cakes</span>
-                    </div>
-                    {/* Rolls */}
-                    <div className="shrink-0 flex flex-col items-center gap-1.5 cursor-pointer group active:scale-95 transition-transform" onClick={() => navigate('/category/rolls')}>
-                      <div className="w-16 h-16 rounded-full p-1 bg-surface-container-lowest shadow-sm border border-surface-dim/60 group-hover:border-secondary transition-colors">
-                        <div className="w-full h-full rounded-full overflow-hidden bg-surface-container flex items-center justify-center">
-                          <span className="material-symbols-outlined text-secondary text-[26px]">kebab_dining</span>
-                        </div>
-                      </div>
-                      <span className="font-body-sm text-[13px] font-medium text-on-surface">Rolls</span>
-                    </div>
-                    {/* Ice Creams */}
-                    <div className="shrink-0 flex flex-col items-center gap-1.5 cursor-pointer group active:scale-95 transition-transform" onClick={() => navigate('/category/icecream')}>
-                      <div className="w-16 h-16 rounded-full p-1 bg-surface-container-lowest shadow-sm border border-surface-dim/60 group-hover:border-secondary transition-colors">
-                        <div className="w-full h-full rounded-full overflow-hidden bg-surface-container flex items-center justify-center">
-                          <span className="material-symbols-outlined text-raw-ochre text-[26px]">icecream</span>
-                        </div>
-                      </div>
-                      <span className="font-body-sm text-[13px] font-medium text-on-surface">Ice Cream</span>
-                    </div>
-                    {/* Momos */}
-                    <div className="shrink-0 flex flex-col items-center gap-1.5 cursor-pointer group active:scale-95 transition-transform" onClick={() => navigate('/category/momos')}>
-                      <div className="w-16 h-16 rounded-full p-1 bg-surface-container-lowest shadow-sm border border-surface-dim/60 group-hover:border-secondary transition-colors">
-                        <div className="w-full h-full rounded-full overflow-hidden bg-surface-container flex items-center justify-center">
-                          <span className="material-symbols-outlined text-botanical-sage text-[26px]">ramen_dining</span>
-                        </div>
-                      </div>
-                      <span className="font-body-sm text-[13px] font-medium text-on-surface">Momos</span>
-                    </div>
+                    ))}
                   </div>
                 </div>
 
                 {/* 4. TOP RATED NEAR YOU SECTION */}
-                <div className="pt-space-xl flex flex-col">
+                <div id="mobile-top-rated-restaurants" className="pt-space-xl flex flex-col scroll-mt-20">
                   <div className="px-margin flex items-center justify-between mb-space-sm">
                     <div className="flex items-center gap-2">
                       <span className="material-symbols-outlined text-tertiary text-[20px]" style={{ fontVariationSettings: "'FILL' 1" }}>verified</span>
@@ -549,12 +546,7 @@ function Home() {
 
                   {/* Horizontal Restaurant Cards Carousel (Dynamic from /api/restaurants) */}
                   <div className="flex items-start gap-space-md overflow-x-auto px-margin pt-1 pb-4 no-scrollbar">
-                    {(restaurants.length > 0 ? restaurants : [
-                      { id: 'toscano', name: 'Toscano Artisan Pizzeria', rating: 4.6, deliveryTime: '25-30 mins', cuisines: 'Pizzas, Italian, Desserts', discountBadge: '70% OFF UPTO ₹120', imageUrl: 'https://images.unsplash.com/photo-1604382355076-af4b0eb60143?auto=format&fit=crop&w=600&q=80' },
-                      { id: 'meghana', name: 'Meghana Foods', rating: 4.8, deliveryTime: '20-25 mins', cuisines: 'Biryani, Andhra, Spicy', discountBadge: 'FLAT 50% OFF', imageUrl: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=600&q=80' },
-                      { id: 'truffles', name: 'Truffles Gourmet Bistro', rating: 4.5, deliveryTime: '30 mins', cuisines: 'Burgers, Fast Food, Shakes', discountBadge: 'FLAT ₹150 OFF', imageUrl: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80' },
-                      { id: 'chocolateroom', name: 'The Chocolate Room', rating: 4.7, deliveryTime: '20 mins', cuisines: 'Bakery, Desserts, Shakes', discountBadge: 'BUY 1 GET 1', imageUrl: 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=600&q=80' },
-                    ])
+                    {(restaurants.length > 0 ? restaurants : FALLBACK_RESTAURANTS)
                       .filter((rest) => {
                         if (!isVegOnly || dishes.length === 0) return true;
                         return dishes.some((d) => (d.restaurantId || '').toLowerCase() === (rest.id || '').toLowerCase() && d.isVeg !== false && d.inStock !== false);
