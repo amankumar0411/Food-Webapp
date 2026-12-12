@@ -86,7 +86,7 @@
   transition: all 0.2s ease;
 }
 .stitch-header-btn:hover {
-  background: rgba(255, 87, 17, 0.2);
+  background: rgba(194, 0, 25, 0.12);
   transform: scale(1.05);
 }
 
@@ -94,14 +94,14 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #ff5711, #ff8c42);
+  background: linear-gradient(135deg, #C20019, #950010);
   border: none;
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(255, 87, 17, 0.4);
+  box-shadow: 0 4px 12px rgba(194, 0, 25, 0.28);
 }
 
 .stitch-logout-btn {
@@ -124,7 +124,7 @@
   left: 0;
   right: 0;
   z-index: 1000;
-  background: rgba(22, 3, 12, 0.95);
+  background: rgba(25, 24, 22, 0.96);
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   border-top: 1px solid rgba(255, 255, 255, 0.08);
@@ -168,7 +168,7 @@
   position: absolute;
   top: -6px;
   right: -12px;
-  background: linear-gradient(90deg, #ff5711, #ff9e44);
+  background: linear-gradient(90deg, #C20019, #950010);
   color: #fff;
   font-size: 8px;
   font-weight: 900;

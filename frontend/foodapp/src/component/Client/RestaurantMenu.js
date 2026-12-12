@@ -137,7 +137,7 @@ export default function RestaurantMenu() {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div className="space-y-2 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-800 text-white text-xs font-bold flex items-center gap-1">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#3f4b35] text-white text-xs font-bold flex items-center gap-1">
                     <span>{restaurant.rating || 4.6}</span>
                     <span className="material-symbols-outlined text-[12px]" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
                   </span>
@@ -204,10 +204,10 @@ export default function RestaurantMenu() {
       {loading ? (
         <FoodMenuSkeleton isMobile={isMobile} />
       ) : error ? (
-        <div className="max-w-md mx-auto my-12 p-6 bg-white rounded-2xl border border-red-200 text-center shadow-sm">
-          <span className="material-symbols-outlined text-4xl text-red-500 mb-2">error_outline</span>
-          <h3 className="font-headline-sm text-lg font-bold text-gray-900 mb-1">Menu Unavailable</h3>
-          <p className="text-sm text-gray-600 mb-4">{error}</p>
+        <div className="max-w-md mx-auto my-12 p-6 bg-white rounded-2xl border border-[#e6bdb9] text-center shadow-sm">
+          <span className="material-symbols-outlined text-4xl text-[#C20019] mb-2">error_outline</span>
+          <h3 className="font-headline-sm text-lg font-bold text-[#191816] mb-1">Menu Unavailable</h3>
+          <p className="text-sm text-[#5d3f3d] mb-4">{error}</p>
           <button 
             onClick={() => window.location.reload()}
             className="px-4 py-2 bg-charcoal-ink text-white rounded-xl text-xs font-bold hover:bg-black transition-colors"
@@ -254,9 +254,9 @@ export default function RestaurantMenu() {
                   />
                   <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/95 backdrop-blur-sm shadow-sm">
                     <span 
-                      className={`w-2.5 h-2.5 rounded-full ${dish.isVeg ? 'bg-emerald-600' : 'bg-red-600'}`}
+                      className={`w-2.5 h-2.5 rounded-full ${dish.isVeg ? 'bg-[#3f4b35]' : 'bg-[#C20019]'}`}
                     />
-                    <span className="text-[10px] font-bold tracking-wider uppercase text-gray-800">
+                    <span className="text-[10px] font-bold tracking-wider uppercase text-[#191816]">
                       {dish.isVeg ? 'Veg' : 'Non-Veg'}
                     </span>
                   </div>
@@ -295,7 +295,7 @@ export default function RestaurantMenu() {
                       onClick={() => handleAddToCart(dish)}
                       className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow-sm flex items-center gap-1 ${
                         dish.inStock === false
-                          ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                          ? 'bg-[#e8e1d5] text-[#70675E] cursor-not-allowed'
                           : 'bg-charcoal-ink hover:bg-black text-white active:scale-95 cursor-pointer'
                       }`}
                     >
@@ -325,7 +325,7 @@ export default function RestaurantMenu() {
           <div className="w-2.5 h-2.5 rounded-full bg-clay-terracotta animate-ping"></div>
           <div className="flex flex-col pr-1">
             <span className="text-xs font-bold">{cartCount} Item{cartCount === 1 ? '' : 's'} in Bag</span>
-            <span className="text-[10px] text-gray-300">View Cart & Checkout</span>
+            <span className="text-[10px] text-[#eee7dc]">View Cart & Checkout</span>
           </div>
           <div className="h-7 w-7 rounded-full bg-primary flex items-center justify-center shadow-sm">
             <span className="material-symbols-outlined text-sm">arrow_forward</span>

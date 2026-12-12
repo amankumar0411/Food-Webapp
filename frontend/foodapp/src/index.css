@@ -28,13 +28,13 @@
 }
 
 [data-theme='dark'] {
-  --bg-color: #14020a;
-  --card-bg: rgba(36, 8, 21, 0.85);
-  --text-color: #faeef1;
-  --border-color: rgba(255, 255, 255, 0.08);
-  --input-bg: rgba(250, 238, 241, 0.08);
-  --input-text: #faeef1;
-  --input-placeholder: rgba(250, 238, 241, 0.4);
+  --bg-color: #191816;
+  --card-bg: rgba(36, 33, 30, 0.92);
+  --text-color: #FAF3E8;
+  --border-color: rgba(232, 225, 213, 0.14);
+  --input-bg: rgba(250, 243, 232, 0.08);
+  --input-text: #FAF3E8;
+  --input-placeholder: rgba(250, 243, 232, 0.45);
 }
 
 
@@ -95,7 +95,7 @@ table {
 }
 
 .table-hover tbody tr:hover {
-    background-color: rgba(255, 87, 17, 0.1) !important;
+    background-color: rgba(194, 0, 25, 0.05) !important;
     color: var(--text-color) !important;
 }
 
@@ -125,14 +125,14 @@ table {
   color: #ffffff !important;
   font-weight: 700 !important;
   border-radius: 9999px !important;
-  box-shadow: 0 8px 24px rgba(255, 87, 17, 0.35) !important;
+  box-shadow: 0 8px 24px rgba(194, 0, 25, 0.25) !important;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 
 .btn-primary:hover, .btn-warning:hover {
   transform: translateY(-2px) !important;
-  box-shadow: 0 12px 32px rgba(255, 87, 17, 0.5) !important;
-  filter: brightness(1.08);
+  box-shadow: 0 12px 32px rgba(194, 0, 25, 0.35) !important;
+  filter: brightness(1.06);
 }
 
 .text-muted {
