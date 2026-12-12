@@ -633,13 +633,22 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
             {/* Right Controls: Site Admin, Audio Chime, Rush Pill, Profile Avatar */}
             <div className="flex items-center gap-3 shrink-0">
               {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => navigate('/admin/site-content')}
-                  className="px-3 py-1.5 rounded-full bg-[#c20019] hover:bg-[#950010] text-white text-xs font-bold font-mono tracking-wider cursor-pointer"
-                >
-                  Site Banners &amp; Categories
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/admin')}
+                    className="px-3 py-1.5 rounded-full bg-[#191816] hover:bg-black text-white text-xs font-bold font-mono tracking-wider cursor-pointer"
+                  >
+                    Admin Hub
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/admin/site-content')}
+                    className="px-3 py-1.5 rounded-full bg-[#c20019] hover:bg-[#950010] text-white text-xs font-bold font-mono tracking-wider cursor-pointer"
+                  >
+                    Site Banners &amp; Categories
+                  </button>
+                </>
               )}
               <button
                 onClick={toggleAudioChime}

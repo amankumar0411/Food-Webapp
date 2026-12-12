@@ -25,6 +25,8 @@ const RestaurantDashboard = lazy(() => import('./component/Admin/RestaurantDashb
 const AdminOrderDtls = lazy(() => import('./component/Admin/AdminOrderDtls'));
 const AdminCoupons = lazy(() => import('./component/Admin/AdminCoupons'));
 const AdminSiteContent = lazy(() => import('./component/Admin/AdminSiteContent'));
+const AdminDashboard = lazy(() => import('./component/Admin/AdminDashboard'));
+const AdminLogin = lazy(() => import('./component/Admin/AdminLogin'));
 const DriverLogin = lazy(() => import('./component/Client/DriverLogin'));
 const DriverRegister = lazy(() => import('./component/Client/DriverRegister'));
 const DriverDashboard = lazy(() => import('./component/Client/DriverDashboard'));
@@ -80,7 +82,8 @@ function App() {
   const isHomePage = location.pathname === "/" || location.pathname === "/home";
   const isAuthPage = location.pathname === "/login" || location.pathname === "/register" ||
     location.pathname === "/merchant/login" || location.pathname === "/merchant/register" ||
-    location.pathname === "/driver/login" || location.pathname === "/driver/register";
+    location.pathname === "/driver/login" || location.pathname === "/driver/register" ||
+    location.pathname === "/admin/login";
   const isAccountPage = location.pathname === "/account";
   const isCartOrCheckoutPage = [
     "/addorder", "/cart", 
@@ -92,7 +95,7 @@ function App() {
   const isMerchantDashboard = location.pathname === "/foodlist" || location.pathname === "/merchant/dashboard";
   const isDriverDashboard = location.pathname === "/driver/dashboard";
   const isAdminOrdersPage = location.pathname === "/adminorderdtls" || location.pathname === "/adminorders";
-  const isAdminPanelPage = location.pathname === "/admin/site-content" || location.pathname === "/admin/coupons";
+  const isAdminPanelPage = location.pathname === "/admin" || location.pathname === "/admin/site-content" || location.pathname === "/admin/coupons";
 
   const showGrainient = auth && !isHomePage && !isAuthPage && !isAccountPage && !isCartOrCheckoutPage && !isMenuPage && !isMerchantDashboard && !isDriverDashboard && !isAdminOrdersPage && !isAdminPanelPage;
 
@@ -173,6 +176,7 @@ function App() {
           <Route path="/merchant/register" element={<MerchantRegister />} />
           <Route path="/driver/login" element={<DriverLogin syncAuth={syncAuth} />} />
           <Route path="/driver/register" element={<DriverRegister />} />
+          <Route path="/admin/login" element={<AdminLogin syncAuth={syncAuth} />} />
 
           {/* DYNAMIC CATEGORY & RESTAURANT MENU ROUTES */}
           <Route path="/category/:categoryId" element={<CategoryMenu />} />
@@ -193,6 +197,7 @@ function App() {
           <Route path="/driver/dashboard" element={<ProtectedRoute allowedRoles={['driver', 'admin']}><DriverDashboard /></ProtectedRoute>} />
 
           {/* 2. MERCHANT / ADMIN ROUTES */}
+          <Route path="/admin" element={<ProtectedRoute allowedRoles={['admin']}><AdminDashboard /></ProtectedRoute>} />
           <Route path="/admin/site-content" element={<ProtectedRoute allowedRoles={['admin']}><AdminSiteContent /></ProtectedRoute>} />
           <Route path="/admin/coupons" element={<ProtectedRoute allowedRoles={['admin', 'merchant']}><AdminCoupons /></ProtectedRoute>} />
           <Route path="/merchant/dashboard" element={<ProtectedRoute allowedRoles={['admin', 'merchant']}><RestaurantDashboard searchQuery={searchQuery} /></ProtectedRoute>} />

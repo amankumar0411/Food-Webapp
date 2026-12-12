@@ -281,4 +281,36 @@ public class RegisterService {
         rrepo.save(existing);
         return true;
     }
+
+    public java.util.List<Register> getAllAccounts() {
+        return rrepo.findAll();
+    }
+
+    public Register updateRoleByAdmin(String uname, String rawRole) {
+        Register existing = rrepo.findByUname(uname);
+        if (existing == null) return null;
+        String normalized = rawRole == null ? "" : rawRole.trim().toLowerCase();
+        if (!java.util.Set.of("user", "merchant", "driver", "admin").contains(normalized)) {
+            throw new IllegalArgumentException("Invalid role. Must be user, merchant, driver, or admin");
+        }
+        existing.setRole(normalized);
+        return rrepo.save(existing);
+    }
+
+    public Register updateMerchantStatusByAdmin(String uname, String rawStatus) {
+        Register existing = rrepo.findByUname(uname);
+        if (existing == null) return null;
+        String normalized = rawStatus == null ? "" : rawStatus.trim().toUpperCase();
+        if (!java.util.Set.of("SUBMITTED", "UNDER_REVIEW", "APPROVED", "REJECTED").contains(normalized)) {
+            throw new IllegalArgumentException("Invalid merchant status");
+        }
+        existing.setMerchantStatus(normalized);
+        return rrepo.save(existing);
+    }
+
+    public boolean deleteAccountByAdmin(String uname) {
+        if (!rrepo.existsById(uname)) return false;
+        rrepo.deleteById(uname);
+        return true;
+    }
 }

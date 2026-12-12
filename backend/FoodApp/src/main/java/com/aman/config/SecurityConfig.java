@@ -61,6 +61,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> {
                 // Account endpoints — must be logged in (ownership is checked in RegisterController)
                 auth.requestMatchers("/register/profile/**", "/register/change-password/**", "/register/logout").authenticated();
+                auth.requestMatchers("/register/admin/**").hasRole("ADMIN");
 
                 // Public endpoints
                 auth.requestMatchers("/register/**").permitAll();

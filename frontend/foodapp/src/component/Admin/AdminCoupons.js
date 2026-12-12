@@ -195,14 +195,24 @@ export default function AdminCoupons() {
             </button>
 
             {isAdmin && (
-              <button
-                type="button"
-                onClick={() => navigate('/admin/site-content')}
-                className="px-3.5 py-2 rounded-xl bg-[#faf3e8] hover:bg-[#eee7dc] border border-[#eee7dc] text-[#5d3f3d] font-mono text-xs font-bold uppercase tracking-wider hidden lg:flex items-center gap-1.5 cursor-pointer transition"
-              >
-                <span className="material-symbols-outlined text-[16px]">tune</span>
-                <span>Site Admin</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => navigate('/admin')}
+                  className="px-3.5 py-2 rounded-xl bg-[#C20019]/10 hover:bg-[#C20019]/20 border border-[#C20019]/20 text-[#950010] font-mono text-xs font-bold uppercase tracking-wider hidden lg:flex items-center gap-1.5 cursor-pointer transition"
+                >
+                  <span className="material-symbols-outlined text-[16px]">admin_panel_settings</span>
+                  <span>Admin Hub</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/admin/site-content')}
+                  className="px-3.5 py-2 rounded-xl bg-[#faf3e8] hover:bg-[#eee7dc] border border-[#eee7dc] text-[#5d3f3d] font-mono text-xs font-bold uppercase tracking-wider hidden lg:flex items-center gap-1.5 cursor-pointer transition"
+                >
+                  <span className="material-symbols-outlined text-[16px]">tune</span>
+                  <span>Site Admin</span>
+                </button>
+              </>
             )}
 
             <button

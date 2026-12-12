@@ -141,8 +141,10 @@ function Login({ syncAuth }) {
         toast.success(`Welcome back, ${username}! 🎉`);
 
         const rLower = role ? role.toLowerCase() : "";
-        if (rLower === "admin" || rLower === "merchant") {
-          navigate("/foodlist");
+        if (rLower === "admin") {
+          navigate("/admin");
+        } else if (rLower === "merchant") {
+          navigate("/merchant/dashboard");
         } else {
           navigate(returnTo);
         }

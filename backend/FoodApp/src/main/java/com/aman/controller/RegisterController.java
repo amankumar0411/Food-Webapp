@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -370,5 +371,80 @@ public class RegisterController {
             return ResponseEntity.ok(Map.of("message", "Password changed successfully"));
         }
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", "Incorrect current password"));
+    }
+
+    // ── ADMIN ACCOUNT & PARTNER DIRECTORY ENDPOINTS ───────────────────────────
+    private ResponseEntity<?> forbidUnlessAdmin(Authentication auth) {
+        if (auth == null || !auth.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Authentication required"));
+        }
+        boolean isAdmin = auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (!isAdmin) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Admin access required"));
+        }
+        return null;
+    }
+
+    @GetMapping("/admin/users")
+    public ResponseEntity<?> listAllAccounts(Authentication auth) {
+        ResponseEntity<?> denied = forbidUnlessAdmin(auth);
+        if (denied != null) return denied;
+        return ResponseEntity.ok(rservice.getAllAccounts());
+    }
+
+    @PutMapping("/admin/users/{uname}/role")
+    public ResponseEntity<?> updateAccountRole(
+            @PathVariable String uname,
+            @RequestBody Map<String, String> payload,
+            Authentication auth) {
+        ResponseEntity<?> denied = forbidUnlessAdmin(auth);
+        if (denied != null) return denied;
+        String newRole = payload == null ? null : payload.get("role");
+        if (auth.getName().equals(uname) && !"admin".equalsIgnoreCase(newRole)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "You cannot remove your own admin role"));
+        }
+        try {
+            Register updated = rservice.updateRoleByAdmin(uname, newRole);
+            if (updated == null) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "User not found"));
+            }
+            return ResponseEntity.ok(updated);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/admin/merchants/{uname}/status")
+    public ResponseEntity<?> updateMerchantApprovalStatus(
+            @PathVariable String uname,
+            @RequestBody Map<String, String> payload,
+            Authentication auth) {
+        ResponseEntity<?> denied = forbidUnlessAdmin(auth);
+        if (denied != null) return denied;
+        String status = payload == null ? null : payload.get("merchantStatus");
+        try {
+            Register updated = rservice.updateMerchantStatusByAdmin(uname, status);
+            if (updated == null) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Merchant account not found"));
+            }
+            return ResponseEntity.ok(updated);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @DeleteMapping("/admin/users/{uname}")
+    public ResponseEntity<?> deleteAccountByAdmin(@PathVariable String uname, Authentication auth) {
+        ResponseEntity<?> denied = forbidUnlessAdmin(auth);
+        if (denied != null) return denied;
+        if (auth.getName().equals(uname)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "You cannot delete your own admin account"));
+        }
+        boolean deleted = rservice.deleteAccountByAdmin(uname);
+        if (!deleted) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "User not found"));
+        }
+        return ResponseEntity.ok(Map.of("message", "Account deleted"));
     }
 }

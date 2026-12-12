@@ -168,6 +168,13 @@ export default function AdminSiteContent() {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => navigate('/admin')}
+              className="px-4 py-2 rounded-xl bg-[#c20019] hover:bg-[#950010] text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
+            >
+              Admin Hub
+            </button>
+            <button
+              type="button"
               onClick={() => navigate('/adminorderdtls')}
               className="px-4 py-2 rounded-xl border border-[#e8e1d5] bg-[#faf3e8] hover:bg-[#eee7dc] text-xs font-bold uppercase tracking-wider cursor-pointer"
             >
