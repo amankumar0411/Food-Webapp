@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 const STATUS_META = {
   PAID: { step: 1, progress: 25, label: 'Order Confirmed', badge: 'Confirmed' },
   PREPARING: { step: 2, progress: 50, label: 'Kitchen Preparing', badge: 'Preparing' },
+  READY_FOR_PICKUP: { step: 2, progress: 65, label: 'Awaiting Courier Pickup', badge: 'Ready' },
   OUT_FOR_DELIVERY: { step: 3, progress: 78, label: 'Out for Delivery', badge: 'In Transit' },
   DELIVERED: { step: 4, progress: 100, label: 'Delivered', badge: 'Delivered' },
   CANCELLED: { step: 0, progress: 0, label: 'Cancelled', badge: 'Cancelled' },

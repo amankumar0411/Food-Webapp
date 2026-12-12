@@ -56,7 +56,7 @@ test('DriverDashboard displays KPI stats, separates unassigned and active trips,
             deliveryAddress: '221B Residency Road',
             phoneNumber: '9876543210',
             uname: 'ananya',
-            orderStatus: 'PREPARING',
+            orderStatus: 'READY_FOR_PICKUP',
             driverUname: null,
           },
           {
@@ -105,8 +105,10 @@ test('DriverDashboard displays KPI stats, separates unassigned and active trips,
   expect(screen.getByText('Wallet Earnings')).toBeInTheDocument();
   expect(screen.getByText('Active Queue')).toBeInTheDocument();
 
-  // Default tab shows only unassigned orders (#ORD-101)
+  // Default tab shows only unassigned orders (#ORD-101) with Awaiting Courier Pickup status
   await waitFor(() => expect(screen.getByText(/#ORD-101/i)).toBeInTheDocument());
+  expect(screen.getByText('Awaiting Courier Pickup')).toBeInTheDocument();
+  expect(screen.getByText('1 awaiting courier pickup')).toBeInTheDocument();
   expect(screen.getByText(/Paneer Tikka Bowl/i)).toBeInTheDocument();
   expect(screen.queryByText(/#ORD-102/i)).not.toBeInTheDocument();
 

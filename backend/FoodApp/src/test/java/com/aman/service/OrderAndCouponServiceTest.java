@@ -85,4 +85,38 @@ class OrderAndCouponServiceTest {
         assertEquals("SAVE20", validation.get("code"));
         assertEquals(100.0, (Double) validation.get("discountAmount"), 0.01);
     }
+
+    @Test
+    void availableDriverOrdersIncludeAndPrioritizeReadyForPickupOrders() {
+        OrderDtlsRepository repo = Mockito.mock(OrderDtlsRepository.class);
+        OrderDtlsService service = new OrderDtlsService();
+        ReflectionTestUtils.setField(service, "repo", repo);
+
+        OrderDtls paidOrder = new OrderDtls();
+        paidOrder.setId(1);
+        paidOrder.setOrderStatus("PAID");
+
+        OrderDtls preparingOrder = new OrderDtls();
+        preparingOrder.setId(2);
+        preparingOrder.setOrderStatus("PREPARING");
+
+        OrderDtls readyOrder = new OrderDtls();
+        readyOrder.setId(3);
+        readyOrder.setOrderStatus("READY_FOR_PICKUP");
+
+        OrderDtls legacyReadyOrder = new OrderDtls();
+        legacyReadyOrder.setId(4);
+        legacyReadyOrder.setOrderStatus("OUT_FOR_DELIVERY");
+        legacyReadyOrder.setDriverUname(null);
+
+        Mockito.when(repo.findByOrderStatusInOrderByPaymentDateDesc(Mockito.anyList()))
+                .thenReturn(List.of(paidOrder, preparingOrder, readyOrder, legacyReadyOrder));
+
+        List<OrderDtls> result = service.getAvailableDriverOrders();
+        assertEquals(4, result.size());
+        assertEquals("READY_FOR_PICKUP", result.get(0).getOrderStatus());
+        assertEquals("OUT_FOR_DELIVERY", result.get(1).getOrderStatus());
+        assertEquals("PREPARING", result.get(2).getOrderStatus());
+        assertEquals("PAID", result.get(3).getOrderStatus());
+    }
 }

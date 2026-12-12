@@ -32,14 +32,36 @@ public class OrderDtlsService {
     public OrderDtls updateOrderStatus(Integer id, String status) {
         OrderDtls item = repo.findById(id).orElse(null);
         if (item != null) {
-            item.setOrderStatus(status);
+            String normalized = status == null ? "PAID" : status.trim().toUpperCase();
+            item.setOrderStatus(normalized);
             return repo.save(item);
         }
         return null;
     }
 
     public List<OrderDtls> getAvailableDriverOrders() {
-        return repo.findByOrderStatusInOrderByPaymentDateDesc(List.of("PAID", "PREPARING", "OUT_FOR_DELIVERY"));
+        List<OrderDtls> orders = repo.findByOrderStatusInOrderByPaymentDateDesc(
+                List.of("READY_FOR_PICKUP", "PAID", "PREPARING", "OUT_FOR_DELIVERY")
+        );
+        // Surface orders explicitly awaiting courier pickup at the top of the dispatch feed
+        return orders.stream()
+                .sorted(java.util.Comparator.comparingInt(this::driverQueuePriority))
+                .toList();
+    }
+
+    private int driverQueuePriority(OrderDtls order) {
+        String st = order.getOrderStatus() == null ? "" : order.getOrderStatus().trim().toUpperCase();
+        boolean unassigned = order.getDriverUname() == null || order.getDriverUname().isBlank();
+        if ("READY_FOR_PICKUP".equals(st) || ("OUT_FOR_DELIVERY".equals(st) && unassigned)) {
+            return 0; // Awaiting Courier Pickup
+        }
+        if ("OUT_FOR_DELIVERY".equals(st)) {
+            return 1; // Already picked up / active courier route
+        }
+        if ("PREPARING".equals(st)) {
+            return 2;
+        }
+        return 3;
     }
 
     public OrderDtls acceptOrderForDelivery(Integer id, String driverUname) {

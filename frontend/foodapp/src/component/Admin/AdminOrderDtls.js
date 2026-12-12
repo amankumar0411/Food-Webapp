@@ -228,12 +228,13 @@ function AdminOrderDtls() {
                               fontSize: '0.8rem',
                               cursor: 'pointer',
                               border: '1.5px solid #10b981',
-                              backgroundColor: currentStatus === 'DELIVERED' ? '#d1fae5' : currentStatus === 'PREPARING' ? '#fef3c7' : currentStatus === 'OUT_FOR_DELIVERY' ? '#e0e7ff' : '#f3f4f6',
-                              color: currentStatus === 'DELIVERED' ? '#047857' : currentStatus === 'PREPARING' ? '#b45309' : currentStatus === 'OUT_FOR_DELIVERY' ? '#4338ca' : '#374151'
+                              backgroundColor: currentStatus === 'DELIVERED' ? '#d1fae5' : currentStatus === 'READY_FOR_PICKUP' ? '#d9e7c9' : currentStatus === 'PREPARING' ? '#fef3c7' : currentStatus === 'OUT_FOR_DELIVERY' ? '#e0e7ff' : '#f3f4f6',
+                              color: currentStatus === 'DELIVERED' ? '#047857' : currentStatus === 'READY_FOR_PICKUP' ? '#141e0c' : currentStatus === 'PREPARING' ? '#b45309' : currentStatus === 'OUT_FOR_DELIVERY' ? '#4338ca' : '#374151'
                             }}
                           >
                             <option value="PAID">PAID 💵</option>
                             <option value="PREPARING">PREPARING 🍳</option>
+                            <option value="READY_FOR_PICKUP">AWAITING COURIER PICKUP 📦</option>
                             <option value="OUT_FOR_DELIVERY">OUT FOR DELIVERY 🛵</option>
                             <option value="DELIVERED">DELIVERED ✅</option>
                             <option value="CANCELLED">CANCELLED ❌</option>

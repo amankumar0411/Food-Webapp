@@ -4,6 +4,12 @@ import axiosInstance from '../../api/axiosInstance';
 import toast from 'react-hot-toast';
 import BrandLogo from '../common/BrandLogo';
 
+const isAwaitingCourierPickup = (order) => {
+  const st = (order?.orderStatus || order?.order_status || '').toUpperCase();
+  const assigned = (order?.driverUname || order?.driver_uname || '').trim();
+  return st === 'READY_FOR_PICKUP' || (st === 'OUT_FOR_DELIVERY' && !assigned);
+};
+
 function DriverDashboard() {
   const navigate = useNavigate();
   const driverUname = localStorage.getItem('user') || 'courier';
@@ -14,6 +20,7 @@ function DriverDashboard() {
   const [availableOrders, setAvailableOrders] = useState([]);
   const [earnings, setEarnings] = useState({ completedTrips: 0, totalEarnings: 0, trips: [] });
   const [loading, setLoading] = useState(true);
+  const [syncError, setSyncError] = useState('');
   const [busyOrderId, setBusyOrderId] = useState(null);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
@@ -32,8 +39,11 @@ function DriverDashboard() {
       .get('/order-dtls/driver/available')
       .then((res) => {
         setAvailableOrders(Array.isArray(res.data) ? res.data : []);
+        setSyncError('');
       })
-      .catch(() => {})
+      .catch((err) => {
+        setSyncError(err?.response?.data?.error || 'Could not sync dispatch queue.');
+      })
       .finally(() => setLoading(false));
   }, [isOnline]);
 
@@ -54,7 +64,19 @@ function DriverDashboard() {
       fetchAvailableTasks();
       fetchEarnings();
     }, 10000);
-    return () => clearInterval(interval);
+    const handleFocusSync = () => {
+      if (document.visibilityState !== 'hidden') {
+        fetchAvailableTasks();
+        fetchEarnings();
+      }
+    };
+    window.addEventListener('focus', handleFocusSync);
+    document.addEventListener('visibilitychange', handleFocusSync);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', handleFocusSync);
+      document.removeEventListener('visibilitychange', handleFocusSync);
+    };
   }, [fetchAvailableTasks, fetchEarnings]);
 
   const acceptTask = (id) => {
@@ -112,16 +134,33 @@ function DriverDashboard() {
   };
 
   const unassignedOrders = useMemo(
-    () => availableOrders.filter((o) => !(o.driverUname || o.driver_uname)),
+    () =>
+      availableOrders
+        .filter((o) => {
+          const d = (o.driverUname || o.driver_uname || '').trim();
+          const st = (o.orderStatus || o.order_status || '').toUpperCase();
+          return !d && st !== 'DELIVERED' && st !== 'CANCELLED';
+        })
+        .sort((a, b) => {
+          const aReady = isAwaitingCourierPickup(a) ? 0 : 1;
+          const bReady = isAwaitingCourierPickup(b) ? 0 : 1;
+          return aReady - bReady;
+        }),
     [availableOrders]
+  );
+
+  const awaitingPickupCount = useMemo(
+    () => unassignedOrders.filter(isAwaitingCourierPickup).length,
+    [unassignedOrders]
   );
 
   const myActiveTrips = useMemo(
     () =>
       availableOrders.filter((o) => {
-        const d = o.driverUname || o.driver_uname;
+        const d = (o.driverUname || o.driver_uname || '').trim().toLowerCase();
+        const me = (driverUname || '').trim().toLowerCase();
         const st = (o.orderStatus || o.order_status || '').toUpperCase();
-        return d === driverUname && st !== 'DELIVERED' && st !== 'CANCELLED';
+        return Boolean(d) && d === me && st !== 'DELIVERED' && st !== 'CANCELLED';
       }),
     [availableOrders, driverUname]
   );
@@ -327,7 +366,9 @@ function DriverDashboard() {
                   / {unassignedOrders.length} open
                 </span>
               </div>
-              <span className="text-xs text-[#70675E] font-medium">Assigned vs available</span>
+              <span className="text-xs text-[#70675E] font-medium">
+                {awaitingPickupCount > 0 ? `${awaitingPickupCount} awaiting courier pickup` : 'Assigned vs available'}
+              </span>
             </div>
             <div className="w-12 h-12 rounded-2xl bg-[#C20019]/10 flex items-center justify-center text-[#C20019]">
               <span className="material-symbols-outlined text-2xl">two_wheeler</span>
@@ -371,6 +412,19 @@ function DriverDashboard() {
               <span>Refresh Queue</span>
             </button>
           </div>
+
+          {syncError && activeTab !== 'history' && isOnline && (
+            <div className="bg-[#ffdad6] border border-[#e6bdb9] text-[#930010] rounded-2xl px-4 py-3 text-xs font-mono flex items-center justify-between gap-3">
+              <span>{syncError}</span>
+              <button
+                type="button"
+                onClick={fetchAvailableTasks}
+                className="px-3 py-1 rounded-lg bg-[#930010] text-white font-bold uppercase cursor-pointer border-0"
+              >
+                Retry
+              </button>
+            </div>
+          )}
 
           {/* CONTENT BY TAB */}
           {activeTab === 'history' ? (
@@ -452,29 +506,43 @@ function DriverDashboard() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {displayedOrders.map((ord, idx) => {
-                const isMyTrip = (ord.driverUname || ord.driver_uname) === driverUname;
+                const assignedDriver = (ord.driverUname || ord.driver_uname || '').trim();
+                const isMyTrip = assignedDriver.toLowerCase() === (driverUname || '').trim().toLowerCase();
                 const currentStatus = (ord.orderStatus || ord.order_status || 'PAID').toUpperCase();
+                const awaitingPickup = isAwaitingCourierPickup(ord);
+                const statusLabel = awaitingPickup ? 'Awaiting Courier Pickup' : currentStatus.replace(/_/g, ' ');
                 const address = ord.deliveryAddress || ord.delivery_address || 'Customer Location';
                 const phone = ord.phoneNumber || ord.phone_number || '';
                 const orderId = ord.id || ord.ID;
-                const assignedDriver = ord.driverUname || ord.driver_uname;
 
                 return (
                   <article
                     key={orderId || idx}
                     className={`bg-white rounded-2xl p-6 flex flex-col justify-between gap-4 shadow-sm transition-all ${
-                      isMyTrip ? 'border-2 border-[#3f4b35]' : 'border border-[#eee7dc]'
+                      isMyTrip
+                        ? 'border-2 border-[#3f4b35]'
+                        : awaitingPickup
+                        ? 'border-2 border-[#C20019]/50'
+                        : 'border border-[#eee7dc]'
                     }`}
                   >
                     <div className="space-y-4">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center flex-wrap gap-2">
                             <span className="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#faf3e8] border border-[#eee7dc] text-[#950010]">
                               #ORD-{orderId}
                             </span>
-                            <span className="font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-[#eee7dc] text-[#191816]">
-                              {currentStatus.replace(/_/g, ' ')}
+                            <span
+                              className={`font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded ${
+                                awaitingPickup
+                                  ? 'bg-[#d9e7c9] text-[#141e0c]'
+                                  : currentStatus === 'OUT_FOR_DELIVERY'
+                                  ? 'bg-[#191816] text-white'
+                                  : 'bg-[#eee7dc] text-[#191816]'
+                              }`}
+                            >
+                              {statusLabel}
                             </span>
                           </div>
                           <h3 className="font-bold text-base text-[#191816] mt-2">
@@ -523,7 +591,7 @@ function DriverDashboard() {
                       </div>
                     </div>
 
-                    {currentStatus === 'OUT_FOR_DELIVERY' && isMyTrip ? (
+                    {isMyTrip ? (
                       <button
                         type="button"
                         disabled={busyOrderId === orderId}

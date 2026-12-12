@@ -171,19 +171,20 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
       if (Array.isArray(res.data)) {
         const realKots = res.data.slice(0, 50).map((o, idx) => {
           const status = (o.orderStatus || o.order_status || 'PAID').toUpperCase();
+          const driver = (o.driverUname || o.driver_uname || '').trim();
           let pipelineStatus = 'incoming';
           if (status === 'PREPARING') pipelineStatus = 'in_prep';
-          else if (status === 'OUT_FOR_DELIVERY') pipelineStatus = 'ready';
+          else if (status === 'READY_FOR_PICKUP' || status === 'OUT_FOR_DELIVERY') pipelineStatus = 'ready';
           else if (status === 'DELIVERED' || status === 'CANCELLED') pipelineStatus = 'past';
 
           const orderNum = o.id || o.ID || (idx + 1);
-          const driver = o.driverUname || o.driver_uname;
 
           return {
             id: `ZK-${orderNum}`,
             backendId: o.id || o.ID || null,
             tokenNumber: `#${orderNum % 100}`,
             patronName: o.uname || o.UNAME || 'Customer',
+            driverName: driver || null,
             deliveryType: driver ? `Rider: ${driver}` : 'Unassigned',
             address: o.deliveryAddress || o.delivery_address || o.address || 'Address not provided',
             timeAgo: o.paymentDate ? new Date(o.paymentDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recent',
@@ -204,7 +205,16 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
             ]
           };
         });
-        setKots(realKots);
+        setKots(prev => {
+          const prevMap = new Map(prev.map(k => [k.id, k]));
+          return realKots.map(rk => {
+            const existing = prevMap.get(rk.id);
+            if (rk.pipelineStatus === 'in_prep' && existing?.pipelineStatus === 'in_prep' && existing.prepRemainingSeconds != null) {
+              return { ...rk, prepRemainingSeconds: existing.prepRemainingSeconds };
+            }
+            return rk;
+          });
+        });
       }
     } catch (err) {
       console.warn('Could not load backend orders:', err);
@@ -214,6 +224,13 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
   useEffect(() => {
     loadRestaurantAndCatalog();
     loadBackendOrders();
+    const interval = setInterval(loadBackendOrders, 10000);
+    const handleFocus = () => loadBackendOrders();
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', handleFocus);
+    };
   }, [loadRestaurantAndCatalog, loadBackendOrders]);
 
   const handleSaveRestaurantProfile = async (e) => {
@@ -284,6 +301,7 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
         if (k.id === orderId) {
           return {
             ...k,
+            rawStatus: 'PREPARING',
             pipelineStatus: 'in_prep',
             prepRemainingSeconds: finalPrep * 60
           };
@@ -292,6 +310,7 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
       })
     );
     toast.success(`Order ${orderId} accepted! (${finalPrep}m prep queued to oven)`);
+    loadBackendOrders();
   };
 
   const handleDeclineOrder = async (orderId) => {
@@ -306,13 +325,14 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
     }
     setKots(prev => prev.filter(k => k.id !== orderId));
     toast.error(`Order ${orderId} declined and patron notified.`);
+    loadBackendOrders();
   };
 
   const handleMarkReady = async (orderId) => {
     const target = kots.find(k => k.id === orderId);
     if (target?.backendId) {
       try {
-        await axiosInstance.put(`/order-dtls/status/${target.backendId}`, { orderStatus: 'OUT_FOR_DELIVERY' });
+        await axiosInstance.put(`/order-dtls/status/${target.backendId}`, { orderStatus: 'READY_FOR_PICKUP' });
       } catch (err) {
         toast.error(err.response?.data?.error || 'Could not mark order ready.');
         return;
@@ -321,12 +341,13 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
     setKots(prev =>
       prev.map(k => {
         if (k.id === orderId) {
-          return { ...k, pipelineStatus: 'ready' };
+          return { ...k, rawStatus: 'READY_FOR_PICKUP', pipelineStatus: 'ready' };
         }
         return k;
       })
     );
-    toast.success(`Order ${orderId} marked ready for rider pickup!`);
+    toast.success(`Order ${orderId} marked ready — synced to Delivery Partner Portal!`);
+    loadBackendOrders();
   };
 
   const handlePrintKOT = (orderId) => {
@@ -1059,9 +1080,15 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
                             </button>
                           )}
                           {kot.pipelineStatus === 'ready' && (
-                            <span className="px-3 py-1.5 bg-[#d9e7c9] text-[#141e0c] font-mono text-xs font-bold rounded-lg uppercase">
-                              Awaiting Courier Pickup
-                            </span>
+                            kot.driverName ? (
+                              <span className="px-3 py-1.5 bg-[#191816] text-[#fff8ef] font-mono text-xs font-bold rounded-lg uppercase">
+                                Picked Up • En Route ({kot.driverName})
+                              </span>
+                            ) : (
+                              <span className="px-3 py-1.5 bg-[#d9e7c9] text-[#141e0c] font-mono text-xs font-bold rounded-lg uppercase">
+                                Awaiting Courier Pickup
+                              </span>
+                            )
                           )}
                         </div>
                       </div>

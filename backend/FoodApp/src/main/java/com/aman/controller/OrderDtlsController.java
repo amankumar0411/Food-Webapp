@@ -23,7 +23,7 @@ public class OrderDtlsController {
 
     private static final double MAX_QTY = 50;
     private static final Set<String> VALID_STATUSES =
-            Set.of("PAID", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED");
+            Set.of("PAID", "PREPARING", "READY_FOR_PICKUP", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED");
 
     @Autowired
     private OrderDtlsService service;
