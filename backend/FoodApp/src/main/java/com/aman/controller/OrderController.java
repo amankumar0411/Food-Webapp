@@ -50,9 +50,15 @@ public class OrderController {
 
     @PostMapping("/add")
     public Order addOrder(@RequestBody Order order) {
+        if (order == null || order.getFid() == null || order.getFid().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Food item ID is required");
+        }
         double qty = validQty(order.getQty() != null ? order.getQty() : 1.0);
         Food food = frepo.findById(order.getFid())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown food item"));
+        if (Boolean.FALSE.equals(food.getInStock())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, food.getFname() + " is currently out of stock");
+        }
         // SECURITY: owner, name and price are all decided server-side
         order.setOid(null);
         order.setUname(access.currentUser());

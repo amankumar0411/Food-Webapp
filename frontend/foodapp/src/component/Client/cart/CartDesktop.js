@@ -366,13 +366,13 @@ function CartDesktop({
                           />
                         </div>
                         <div className="flex flex-col">
-                          <span className="font-body-sm text-body-sm font-semibold text-charcoal-ink">Blood Orange Artisanal Soda</span>
-                          <span className="font-label-sm text-label-sm text-primary font-bold">+₹82.00</span>
+                          <span className="font-body-sm text-body-sm font-semibold text-charcoal-ink">Botanical Blood Orange Spritz</span>
+                          <span className="font-label-sm text-label-sm text-primary font-bold">+₹210.00</span>
                         </div>
                       </div>
                       <button 
                         className="px-3 py-1 bg-surface-container-high hover:bg-primary hover:text-surface transition-colors text-charcoal-ink rounded font-label-sm text-label-sm uppercase font-bold cursor-pointer"
-                        onClick={() => onAddPairing && onAddPairing({ fid: 'pairing-soda', fname: 'Blood Orange Artisanal Soda', fprice: 82, currentQty: 1 })}
+                        onClick={() => onAddPairing && onAddPairing({ fid: 'F106', fname: 'Botanical Blood Orange Spritz', fprice: 210, currentQty: 1 })}
                         type="button"
                       >
                         + Add
@@ -384,18 +384,18 @@ function CartDesktop({
                         <div className="w-10 h-10 rounded bg-surface-dim overflow-hidden flex-shrink-0">
                           <img 
                             className="w-full h-full object-cover" 
-                            alt="Truffled Polenta Frites" 
+                            alt="Signature Thick Hot Chocolate" 
                             src="https://lh3.googleusercontent.com/aida-public/AB6AXuA6GBKlhPwcvtCx8Qdw7NijpLUD_lS1h5GBo1qL3oYuAJCriK-dT24gH4p4tSMWk2Nx4kaiAFyUlSyj0vxJAaXRtfe0TT3EUDdX0ieEppAP6JkFmjOPMsBaLPaHLXx99gTzptRU_Q9FGBb6ONQqI6h5Hpog_0r1rjHkbgJU7uUF1xnKFWuAZ0c8KKm2EIv0N-0YIPF0CBJlOXwyBYLqTf46NpciqjODFErpAXpHJodXLimrJ56BxWYK" 
                           />
                         </div>
                         <div className="flex flex-col">
-                          <span className="font-body-sm text-body-sm font-semibold text-charcoal-ink">Truffled Polenta Frites</span>
-                          <span className="font-label-sm text-label-sm text-primary font-bold">+₹210.00</span>
+                          <span className="font-body-sm text-body-sm font-semibold text-charcoal-ink">Signature Thick Hot Chocolate</span>
+                          <span className="font-label-sm text-label-sm text-primary font-bold">+₹220.00</span>
                         </div>
                       </div>
                       <button 
                         className="px-3 py-1 bg-surface-container-high hover:bg-primary hover:text-surface transition-colors text-charcoal-ink rounded font-label-sm text-label-sm uppercase font-bold cursor-pointer"
-                        onClick={() => onAddPairing && onAddPairing({ fid: 'pairing-frites', fname: 'Truffled Polenta Frites', fprice: 210, currentQty: 1 })}
+                        onClick={() => onAddPairing && onAddPairing({ fid: 'F119', fname: 'Signature Thick Hot Chocolate', fprice: 220, currentQty: 1 })}
                         type="button"
                       >
                         + Add

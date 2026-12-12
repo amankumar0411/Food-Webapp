@@ -43,14 +43,15 @@ function Register() {
       toast.error("Please provide a valid email address");
       return;
     }
-    if (!formData.password || formData.password.length < 4) {
-      toast.error("Password must be at least 4 characters long");
+    if (!formData.password || formData.password.length < 6) {
+      toast.error("Password must be at least 6 characters long");
       return;
     }
 
     const loadingToast = toast.loading("Creating your Zayka patron profile...");
 
-    const cleanUname = formData.emailAddress.split('@')[0].replace(/[^a-zA-Z0-9]/g, '') + '_' + cleanPhone.slice(-4);
+    const emailPrefix = formData.emailAddress.split('@')[0].replace(/[^a-zA-Z0-9]/g, '').slice(0, 15) || 'user';
+    const cleanUname = `${emailPrefix}_${cleanPhone.slice(-4)}`;
 
     // Payload formatted for backend: /register/add
     const payload = {
@@ -70,7 +71,9 @@ function Register() {
       })
       .catch((err) => {
         toast.dismiss(loadingToast);
-        const errorMsg = err.response?.data?.error || err.response?.data?.message || "Registration failed. Please try again.";
+        const data = err.response?.data;
+        const firstFieldErr = data && typeof data === 'object' && !data.error && !data.message ? Object.values(data)[0] : null;
+        const errorMsg = data?.error || data?.message || firstFieldErr || "Registration failed. Please try again.";
         toast.error(errorMsg);
       });
   };

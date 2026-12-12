@@ -25,9 +25,9 @@ function OrderTracking() {
           if (Array.isArray(res.data) && res.data.length > 0) {
             const latest = res.data[0];
             setOrderData({
-              orderId: `#ZYK-${latest.orderId || latest.ORDERID || '883921'}`,
-              grandTotal: latest.grandTotal || 775,
-              resolvedAddress: latest.deliveryAddress || "Penthouse 402, Casa Botanica, 12th Main Road, Indiranagar"
+              orderId: `#ZYK-${latest.id || latest.ID || latest.orderId || '883921'}`,
+              grandTotal: latest.grandTotal ?? latest.grand_total ?? 775,
+              resolvedAddress: latest.deliveryAddress || latest.delivery_address || "Penthouse 402, Casa Botanica, 12th Main Road, Indiranagar"
             });
           }
         })

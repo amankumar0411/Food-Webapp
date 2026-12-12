@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import BrandLogo from '../common/BrandLogo';
 import { useNavigate } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
@@ -66,6 +66,14 @@ function MerchantRegister() {
 
   // Header Search State
   const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    if (resendCountdown <= 0) return undefined;
+    const timer = setInterval(() => {
+      setResendCountdown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCountdown]);
 
   // Handle Input Changes
   const handleChange = (e) => {
@@ -140,17 +148,6 @@ function MerchantRegister() {
         } else {
           toast.success(`6-digit passcode dispatched to +91 ${cleanPhone}`);
         }
-
-        // Countdown timer
-        const timer = setInterval(() => {
-          setResendCountdown((prev) => {
-            if (prev <= 1) {
-              clearInterval(timer);
-              return 0;
-            }
-            return prev - 1;
-          });
-        }, 1000);
       })
       .catch((err) => {
         setIsSendingOtp(false);
@@ -279,7 +276,9 @@ function MerchantRegister() {
       .catch((err) => {
         toast.dismiss(loadingToast);
         setIsSubmitting(false);
-        const errMsg = err.response?.data?.error || err.response?.data?.message || "Application submission failed. Please check details.";
+        const data = err.response?.data;
+        const firstFieldErr = data && typeof data === 'object' && !data.error && !data.message ? Object.values(data)[0] : null;
+        const errMsg = data?.error || data?.message || firstFieldErr || "Application submission failed. Please check details.";
         toast.error(errMsg);
       });
   };

@@ -110,9 +110,9 @@ function AddOrder() {
         });
         toast.success(`Added ${pairingItem.fname} to tray! 🍷`);
         fetchCart();
-      } catch {
-        setCartItems(prev => [...prev, pairingItem]);
-        toast.success(`Added ${pairingItem.fname} to tray! 🍷`);
+      } catch (err) {
+        const msg = err.response?.data?.error || err.response?.data?.message || `Could not add ${pairingItem.fname} to tray`;
+        toast.error(msg);
       }
     } else {
       setCartItems(prev => [...prev, pairingItem]);
@@ -147,14 +147,15 @@ function AddOrder() {
       });
 
       if (res.data && res.data.valid) {
-        setAppliedCoupon(res.data.couponCode);
+        const appliedCode = res.data.code || res.data.couponCode || code;
+        setAppliedCoupon(appliedCode);
         setDiscountAmount(Number(res.data.discountAmount || 0));
-        toast.success(res.data.message || `Voucher ${res.data.couponCode} applied! Saved ₹${res.data.discountAmount} 🌿`);
+        toast.success(res.data.message || `Voucher ${appliedCode} applied! Saved ₹${res.data.discountAmount} 🌿`);
       } else {
-        toast.error(res.data?.message || "Invalid coupon code");
+        toast.error(res.data?.error || res.data?.message || "Invalid coupon code");
       }
     } catch (err) {
-      const errMsg = err.response?.data?.message || "Failed to validate coupon";
+      const errMsg = err.response?.data?.error || err.response?.data?.message || "Failed to validate coupon";
       toast.error(errMsg);
     } finally {
       setIsCouponApplying(false);

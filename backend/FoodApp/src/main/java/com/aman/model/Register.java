@@ -13,6 +13,7 @@ public class Register {
 	@Id
 	@Column(length = 20)
 	@NotBlank(message="USERNAME CAN'T BLANK")
+	@Size(max=20, message="USERNAME MUST BE AT MOST 20 CHARACTERS")
 private String uname;
 	@Column(length = 100, nullable = false)
 	@Size(min=6, max=100, message="PASSWORD MUST BE AT LEAST 6 CHARACTERS")

@@ -53,9 +53,9 @@ function DriverDashboard() {
         fetchAvailableTasks();
         fetchEarnings();
       })
-      .catch(() => {
+      .catch((err) => {
         toast.dismiss(loadingToast);
-        toast.error("Failed to accept trip.");
+        toast.error(err.response?.data?.error || "Failed to accept trip.");
       });
   };
 
@@ -69,9 +69,9 @@ function DriverDashboard() {
         fetchAvailableTasks();
         fetchEarnings();
       })
-      .catch(() => {
+      .catch((err) => {
         toast.dismiss(loadingToast);
-        toast.error("Failed to update status.");
+        toast.error(err.response?.data?.error || "Failed to update status.");
       });
   };
 
@@ -119,7 +119,7 @@ function DriverDashboard() {
 
         <div style={{ background: 'var(--card-bg)', borderRadius: '20px', padding: '20px', border: '1px solid var(--border-color)', boxShadow: '0 2px 10px rgba(0,0,0,0.04)', textAlign: 'center' }}>
           <div style={{ fontSize: '1.8rem' }}>💰</div>
-          <div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#10b981', marginTop: '4px' }}>₹{earnings.totalEarnings.toFixed(0)}</div>
+          <div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#10b981', marginTop: '4px' }}>₹{Number(earnings.totalEarnings || 0).toFixed(0)}</div>
           <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: '600' }}>Total Wallet Earnings</div>
         </div>
 

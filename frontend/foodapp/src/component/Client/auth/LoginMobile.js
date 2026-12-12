@@ -19,15 +19,17 @@ function LoginMobile({
   const [authMode, setAuthMode] = useState('otp'); // 'otp' | 'email'
   const [dispatchState, setDispatchState] = useState('idle'); // 'idle' | 'dispatching' | 'dispatched'
 
-  const handleMobileRequestOtp = () => {
+  const handleMobileRequestOtp = async () => {
     setDispatchState('dispatching');
-    handleRequestOtp();
-    setTimeout(() => {
+    const ok = await handleRequestOtp();
+    if (ok) {
       setDispatchState('dispatched');
       setTimeout(() => {
         setDispatchState('idle');
       }, 2500);
-    }, 800);
+    } else {
+      setDispatchState('idle');
+    }
   };
 
   return (

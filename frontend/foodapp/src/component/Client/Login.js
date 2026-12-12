@@ -13,7 +13,7 @@ function Login({ syncAuth }) {
   const [creds, setCreds] = useState({ uname: "", pass: "" });
   const [phoneNumber, setPhoneNumber] = useState("98450 12345");
   const [otpSent, setOtpSent] = useState(false);
-  const [otpCode, setOtpCode] = useState("749");
+  const [otpCode, setOtpCode] = useState("");
   const [resendCountdown, setResendCountdown] = useState(28);
 
   // Responsive Breakpoint check matching Home.js (1024px)
@@ -43,15 +43,15 @@ function Login({ syncAuth }) {
   const handleRequestOtp = (sent = true) => {
     if (!sent) {
       setOtpSent(false);
-      return;
+      return Promise.resolve(false);
     }
     const cleanPhone = phoneNumber.replace(/\D/g, '');
     if (cleanPhone.length < 10) {
       toast.error("Please enter a valid 10-digit mobile number");
-      return;
+      return Promise.resolve(false);
     }
     const loadingToast = toast.loading("Dispatching verification passcode...");
-    axiosInstance.post("/register/otp/request", { identifier: cleanPhone })
+    return axiosInstance.post("/register/otp/request", { identifier: cleanPhone })
       .then((res) => {
         toast.dismiss(loadingToast);
         setOtpSent(true);
@@ -63,10 +63,12 @@ function Login({ syncAuth }) {
         } else {
           toast.success(`6-digit passcode dispatched to +91 ${cleanPhone}`);
         }
+        return true;
       })
       .catch((err) => {
         toast.dismiss(loadingToast);
         toast.error(err.response?.data?.error || "Failed to dispatch verification code");
+        return false;
       });
   };
 

@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import java.time.LocalDateTime;
 
 @Entity
@@ -17,9 +18,10 @@ public class Review {
     @NotBlank(message = "FOOD ID IS REQUIRED")
     private String fid;
 
-    @NotBlank(message = "USERNAME IS REQUIRED")
+    @Column(nullable = false, length = 50)
     private String uname;
 
+    @NotNull(message = "RATING IS REQUIRED")
     @Min(value = 1, message = "RATING MUST BE AT LEAST 1")
     @Max(value = 5, message = "RATING MUST NOT EXCEED 5")
     private Integer rating;

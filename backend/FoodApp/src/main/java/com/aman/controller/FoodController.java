@@ -70,8 +70,11 @@ private FoodService fservice;
 	@GetMapping("/fetch/{fid}")
 	public ResponseEntity<Food> getFidDetails(@PathVariable String fid)
 	{
-		Food f=fservice.getFidDetails(fid);
-		return new ResponseEntity<Food>(f,HttpStatus.OK);
+		Food f = fservice.getFidDetails(fid);
+		if (f == null) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Food item not found");
+		}
+		return new ResponseEntity<Food>(f, HttpStatus.OK);
 	}
 	@DeleteMapping("/del/{fid}")
 	public ResponseEntity<String> deleteData(@PathVariable String fid)

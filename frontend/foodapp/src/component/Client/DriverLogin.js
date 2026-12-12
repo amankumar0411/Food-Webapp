@@ -10,6 +10,10 @@ function DriverLogin({ syncAuth }) {
     const [creds, setCreds] = useState({ uname: "", pass: "" });
 
     const performLogin = () => {
+        if (!creds.uname.trim() || !creds.pass) {
+            toast.error("Please enter your driver username and password.");
+            return;
+        }
         const loadingToast = toast.loading("Authenticating Delivery Partner...");
         
         axiosInstance.post("/register/login", creds)
@@ -36,7 +40,7 @@ function DriverLogin({ syncAuth }) {
                 if (err.response && err.response.status === 401) {
                     toast.error("Invalid Driver Credentials");
                 } else {
-                    toast.error("Could not connect to server. Check backend connection.");
+                    toast.error(err.response?.data?.error || "Could not connect to server. Check backend connection.");
                 }
             });
     };

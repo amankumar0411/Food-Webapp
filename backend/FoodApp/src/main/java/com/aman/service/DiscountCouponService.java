@@ -72,7 +72,7 @@ public class DiscountCouponService {
             return result;
         }
 
-        if (coupon.getUsageLimit() != null && coupon.getTimesUsed() >= coupon.getUsageLimit()) {
+        if (coupon.getUsageLimit() != null && (coupon.getTimesUsed() != null ? coupon.getTimesUsed() : 0) >= coupon.getUsageLimit()) {
             result.put("valid", false);
             result.put("error", "Usage limit for coupon '" + code + "' has been reached");
             return result;
@@ -142,9 +142,22 @@ public class DiscountCouponService {
         if (coupon.getCode() != null) {
             coupon.setCode(coupon.getCode().trim().toUpperCase());
         }
+        if (coupon.getCode() == null || coupon.getCode().isBlank()) {
+            throw new IllegalArgumentException("Coupon code cannot be blank");
+        }
+        if (coupon.getDiscountValue() == null || coupon.getDiscountValue() <= 0) {
+            throw new IllegalArgumentException("Discount value must be greater than 0");
+        }
+        if ("PERCENTAGE".equalsIgnoreCase(coupon.getDiscountType()) && coupon.getDiscountValue() > 100) {
+            throw new IllegalArgumentException("Percentage discount cannot exceed 100%");
+        }
         if (couponRepository.existsByCodeIgnoreCase(coupon.getCode())) {
             throw new IllegalArgumentException("Coupon code '" + coupon.getCode() + "' already exists");
         }
+        if (coupon.getTimesUsed() == null) coupon.setTimesUsed(0);
+        if (coupon.getActive() == null) coupon.setActive(true);
+        if (coupon.getMinOrderAmount() == null) coupon.setMinOrderAmount(0.0);
+        if (coupon.getPerUserUsageLimit() == null) coupon.setPerUserUsageLimit(1);
         coupon.setCreatedAt(LocalDateTime.now());
         coupon.setUpdatedAt(LocalDateTime.now());
         return couponRepository.save(coupon);

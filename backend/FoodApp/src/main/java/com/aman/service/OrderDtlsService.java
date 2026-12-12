@@ -21,12 +21,12 @@ public class OrderDtlsService {
         repo.saveAll(items);
     }
 
-    public List<Map<String, Object>> getByUser(String uname) {
-        return repo.findByUnameNative(uname);
+    public List<OrderDtls> getByUser(String uname) {
+        return repo.findByUnameOrderByPaymentDateDesc(uname);
     }
 
-    public List<Map<String, Object>> getAll() {
-        return repo.findAllNative();
+    public List<OrderDtls> getAll() {
+        return repo.findAllByOrderByPaymentDateDesc();
     }
 
     public OrderDtls updateOrderStatus(Integer id, String status) {
@@ -81,24 +81,24 @@ public class OrderDtlsService {
     }
 
     public Map<String, Object> getUserStats(String uname) {
-        List<Map<String, Object>> orders = repo.findByUnameNative(uname);
+        List<OrderDtls> orders = repo.findByUnameOrderByPaymentDateDesc(uname);
         int totalOrders = orders.size();
         double totalSpent = 0.0;
+        java.util.Set<String> countedSessions = new java.util.HashSet<>();
         java.util.Map<String, Integer> itemFrequency = new java.util.HashMap<>();
 
-        for (Map<String, Object> o : orders) {
-            Object grandTotalObj = o.get("grandTotal");
-            Object totalPriceObj = o.get("totalPrice");
-            if (grandTotalObj instanceof Number) {
-                totalSpent += ((Number) grandTotalObj).doubleValue();
-            } else if (totalPriceObj instanceof Number) {
-                totalSpent += ((Number) totalPriceObj).doubleValue();
+        for (OrderDtls o : orders) {
+            String sessionKey = o.getPaymentDate();
+            if (o.getGrandTotal() != null && sessionKey != null) {
+                if (countedSessions.add(sessionKey)) {
+                    totalSpent += o.getGrandTotal();
+                }
+            } else if (o.getTotalPrice() != null) {
+                totalSpent += o.getTotalPrice();
             }
 
-            Object fname = o.get("fname");
-            if (fname != null) {
-                String fn = fname.toString();
-                itemFrequency.put(fn, itemFrequency.getOrDefault(fn, 0) + 1);
+            if (o.getFname() != null) {
+                itemFrequency.put(o.getFname(), itemFrequency.getOrDefault(o.getFname(), 0) + 1);
             }
         }
 

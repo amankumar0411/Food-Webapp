@@ -128,7 +128,7 @@ function CheckoutDesktop({
                           </span>
                         </div>
                         <p className="font-body-md text-body-md text-on-surface leading-relaxed">
-                          {addresses.find(a => a.tag === 'home')?.streetAddress || 'Penthouse 402, 12th Main Road, HAL 2nd Stage, Indiranagar, Bengaluru — 560038'}
+                          {(addresses.find(a => a.tag === 'home' || a.isDefault || a.default || (a.label || '').toLowerCase().includes('home'))?.fullAddress || addresses.find(a => a.tag === 'home')?.streetAddress) || 'Penthouse 402, 12th Main Road, HAL 2nd Stage, Indiranagar, Bengaluru — 560038'}
                         </p>
                         <span className="mt-2 inline-flex items-center gap-1 text-on-surface-variant font-label-sm text-label-sm">
                           <span className="material-symbols-outlined text-[14px]">format_image_left</span> Resident Access Code Active
@@ -158,7 +158,7 @@ function CheckoutDesktop({
                           <span className="px-2 py-0.5 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-[10px] uppercase font-medium">Secondary</span>
                         </div>
                         <p className="font-body-md text-body-md text-on-surface leading-relaxed">
-                          {addresses.find(a => a.tag === 'office')?.streetAddress || '7th Floor, North Wing, Ecoworld Tech Park, Outer Ring Road, Bellandur, Bengaluru — 560103'}
+                          {(addresses.find(a => a.tag === 'office' || (a.label || '').toLowerCase().includes('office') || (a.label || '').toLowerCase().includes('studio'))?.fullAddress || addresses.find(a => a.tag === 'office')?.streetAddress) || '7th Floor, North Wing, Ecoworld Tech Park, Outer Ring Road, Bellandur, Bengaluru — 560103'}
                         </p>
                         <span className="mt-2 inline-flex items-center gap-1 text-on-surface-variant font-label-sm text-label-sm">
                           <span className="material-symbols-outlined text-[14px]">corporate_fare</span> Tower Front Concierge Desk

@@ -23,13 +23,17 @@ function UpdateFood() {
     const fetchExisting = () => {
         if (!food.fid) { toast.error("Enter a Food ID to fetch existing details"); return; }
         setFetching(true);
-        axiosInstance.get(`/food/fetch/${food.fid}`)
+        axiosInstance.get(`/food/fetch/${encodeURIComponent(food.fid.trim())}`)
             .then(res => {
                 const f = res.data;
+                if (!f || !f.fid) {
+                    toast.error("Food ID not found.");
+                    return;
+                }
                 setFood({ 
                     fid: f.fid, 
                     fname: f.fname || "", 
-                    price: f.price || "", 
+                    price: f.price ?? "", 
                     imageUrl: f.imageUrl || "",
                     category: f.category || "Main Course",
                     isVeg: f.isVeg !== undefined && f.isVeg !== null ? f.isVeg : true
@@ -37,22 +41,24 @@ function UpdateFood() {
                 setPreview(f.imageUrl || "");
                 toast.success("Food details loaded! Edit and save below.");
             })
-            .catch(() => toast.error("Food ID not found."))
+            .catch((err) => toast.error(err.response?.data?.error || "Food ID not found."))
             .finally(() => setFetching(false));
     }
 
     const updateData = () => {
         if (!food.fid) { toast.error("Please enter a Food ID to update"); return; }
         const loadingToast = toast.loading("Updating food item...");
-        axiosInstance.put(`/food/upd/${food.fid}`, food)
+        axiosInstance.put(`/food/upd/${encodeURIComponent(food.fid.trim())}`, food)
             .then((res) => {
                 toast.dismiss(loadingToast);
                 toast.success(res.data || "Food updated successfully! ✅");
                 refreshData();
             })
-            .catch(() => {
+            .catch((err) => {
                 toast.dismiss(loadingToast);
-                toast.error("Failed to update food. Please try again.");
+                const data = err.response?.data;
+                const firstFieldErr = data && typeof data === 'object' && !data.error && !data.message ? Object.values(data)[0] : null;
+                toast.error(data?.error || data?.message || firstFieldErr || "Failed to update food. Please try again.");
             });
     }
 

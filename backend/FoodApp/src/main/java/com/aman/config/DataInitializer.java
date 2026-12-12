@@ -224,10 +224,16 @@ public class DataInitializer implements CommandLineRunner {
                 "Beverages", true, "chocolateroom", "The Chocolate Room")
         );
 
+        int seeded = 0;
         for (Food food : allCatalogDishes) {
-            foodRepository.save(food);
+            if (!foodRepository.existsById(food.getFid())) {
+                foodRepository.save(food);
+                seeded++;
+            }
         }
-        System.out.println(">>> Seeded/Updated " + allCatalogDishes.size() + " categorized restaurant dishes.");
+        if (seeded > 0) {
+            System.out.println(">>> Seeded " + seeded + " categorized restaurant dishes.");
+        }
     }
 
     private void seedCoupons() {

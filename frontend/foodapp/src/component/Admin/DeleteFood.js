@@ -15,7 +15,7 @@ function DeleteFood() {
             return;
         }
         const loadingToast = toast.loading("Deleting food item...");
-        axiosInstance.delete(`/food/del/${fid}`)
+        axiosInstance.delete(`/food/del/${encodeURIComponent(fid.trim())}`)
             .then((res) => {
                 toast.dismiss(loadingToast);
                 toast.success(res.data || "Food deleted successfully!");
@@ -23,7 +23,7 @@ function DeleteFood() {
             })
             .catch((error) => {
                 toast.dismiss(loadingToast);
-                toast.error("Failed to delete food. Please try again.");
+                toast.error(error.response?.data?.error || error.response?.data?.message || "Failed to delete food. Please try again.");
             })
     }
 

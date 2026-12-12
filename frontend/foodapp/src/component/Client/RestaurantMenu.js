@@ -99,7 +99,7 @@ export default function RestaurantMenu() {
       setCartCount(prev => prev + 1);
     } catch (err) {
       toast.dismiss(toastId);
-      toast.error("Could not add item. Please try again.");
+      toast.error(err.response?.data?.error || err.response?.data?.message || "Could not add item. Please try again.");
     }
   };
 
@@ -280,11 +280,22 @@ export default function RestaurantMenu() {
 
                     <button
                       type="button"
+                      disabled={dish.inStock === false}
                       onClick={() => handleAddToCart(dish)}
-                      className="px-4 py-2 bg-charcoal-ink hover:bg-black text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow-sm active:scale-95 flex items-center gap-1 cursor-pointer"
+                      className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow-sm flex items-center gap-1 ${
+                        dish.inStock === false
+                          ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                          : 'bg-charcoal-ink hover:bg-black text-white active:scale-95 cursor-pointer'
+                      }`}
                     >
-                      <span className="material-symbols-outlined text-sm">add</span>
-                      <span>ADD</span>
+                      {dish.inStock === false ? (
+                        <span>Out of Stock</span>
+                      ) : (
+                        <>
+                          <span className="material-symbols-outlined text-sm">add</span>
+                          <span>ADD</span>
+                        </>
+                      )}
                     </button>
                   </div>
                 </div>

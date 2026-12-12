@@ -30,9 +30,11 @@ function Addfood() {
                 toast.success(res.data || "Food added successfully! 🎉");
                 refreshData();
             })
-            .catch(() => {
+            .catch((err) => {
                 toast.dismiss(loadingToast);
-                toast.error("Failed to add food. Please try again.");
+                const data = err.response?.data;
+                const firstFieldErr = data && typeof data === 'object' && !data.error && !data.message ? Object.values(data)[0] : null;
+                toast.error(data?.error || data?.message || firstFieldErr || "Failed to add food. Please try again.");
             });
     }
 

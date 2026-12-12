@@ -201,6 +201,12 @@ public class RegisterController {
             @RequestBody Register reg,
             HttpServletRequest request) {
 
+        if (reg == null || reg.getUname() == null || reg.getUname().isBlank()
+                || reg.getPass() == null || reg.getPass().isBlank()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("error", "Username and password are required"));
+        }
+
         String ip = clientIp(request);
 
         // ── RATE LIMIT CHECK ──────────────────────────────────────────────────

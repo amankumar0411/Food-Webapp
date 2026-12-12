@@ -25,18 +25,22 @@ function OrderConfirmation() {
         .then(res => {
           if (Array.isArray(res.data) && res.data.length > 0) {
             const latest = res.data[0];
+            const latestDate = latest.paymentDate || latest.payment_date;
+            const sessionItems = latestDate
+              ? res.data.filter(o => (o.paymentDate || o.payment_date) === latestDate)
+              : res.data.slice(0, 3);
             setOrderData({
-              orderId: `#ZYK-${latest.orderId || latest.ORDERID || '84920'}`,
-              cartItems: res.data.slice(0, 3).map(o => ({
-                fname: o.fname,
-                fprice: o.unitPrice || o.totalPrice || 249,
-                currentQty: o.qty || 1
+              orderId: `#ZYK-${latest.id || latest.ID || latest.orderId || '84920'}`,
+              cartItems: sessionItems.map(o => ({
+                fname: o.fname || o.FNAME,
+                fprice: o.unitPrice ?? o.unit_price ?? o.totalPrice ?? o.total_price ?? 249,
+                currentQty: o.qty ?? o.QTY ?? 1
               })),
-              grandTotal: latest.grandTotal || 775,
-              itemSubtotal: latest.totalPrice || 837,
-              discountAmount: latest.discountAmount || 112,
-              resolvedAddress: latest.deliveryAddress || "12th Main Road, HAL 2nd Stage, Indiranagar, Bengaluru",
-              paymentMethod: latest.paymentMethod || "Google Pay UPI",
+              grandTotal: latest.grandTotal ?? latest.grand_total ?? 775,
+              itemSubtotal: sessionItems.reduce((sum, o) => sum + Number(o.totalPrice ?? o.total_price ?? 0), 0) || latest.totalPrice || 837,
+              discountAmount: latest.discountAmount ?? latest.discount_amount ?? 0,
+              resolvedAddress: latest.deliveryAddress || latest.delivery_address || "12th Main Road, HAL 2nd Stage, Indiranagar, Bengaluru",
+              paymentMethod: latest.paymentMethod || latest.payment_method || "Google Pay UPI",
               placedAt: "Just now"
             });
           }

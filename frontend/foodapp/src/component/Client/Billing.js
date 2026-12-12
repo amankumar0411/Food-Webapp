@@ -49,7 +49,7 @@ function Billing() {
         .finally(() => setLoading(false));
 
       // 2. Saved addresses
-      axiosInstance.get(`/addresses/user/${uname}`)
+      axiosInstance.get(`/api/addresses/${uname}`)
         .then(res => {
           if (Array.isArray(res.data) && res.data.length > 0) {
             setAddresses(res.data);
@@ -121,10 +121,11 @@ function Billing() {
   // Calculations
   const itemSubtotal = cartItems.reduce((sum, item) => {
     const unitPrice = Number(item.fprice || item.FPRICE || item.price || 0);
-    return sum + (unitPrice * (item.currentQty || 1));
+    const qty = Number(item.currentQty || item.qty || item.QTY || 1);
+    return sum + (unitPrice * qty);
   }, 0);
 
-  const taxFee = 58;
+  const taxFee = itemSubtotal > 0 ? 58 : 0;
   const grandTotal = Math.max(0, itemSubtotal + taxFee - (appliedCoupon ? discountAmount : 0));
 
   // Dynamic Server-Side Coupon Verification
@@ -145,14 +146,15 @@ function Billing() {
       });
 
       if (res.data && res.data.valid) {
-        setAppliedCoupon(res.data.couponCode);
+        const appliedCode = res.data.code || res.data.couponCode || cleanCode;
+        setAppliedCoupon(appliedCode);
         setDiscountAmount(Number(res.data.discountAmount || 0));
-        toast.success(res.data.message || `Coupon ${res.data.couponCode} applied! Saved ₹${res.data.discountAmount} 🌿`);
+        toast.success(res.data.message || `Coupon ${appliedCode} applied! Saved ₹${res.data.discountAmount} 🌿`);
       } else {
-        toast.error(res.data?.message || "Invalid coupon code");
+        toast.error(res.data?.error || res.data?.message || "Invalid coupon code");
       }
     } catch (err) {
-      const errMsg = err.response?.data?.message || "Failed to validate coupon";
+      const errMsg = err.response?.data?.error || err.response?.data?.message || "Failed to validate coupon";
       toast.error(errMsg);
     } finally {
       setIsCouponApplying(false);
@@ -176,22 +178,32 @@ function Billing() {
     setIsPlacingOrder(true);
     const toastId = toast.loading("Authorizing & transmitting order...");
 
+    const findAddrText = (kind) => {
+      const match = addresses.find(a =>
+        kind === 'home'
+          ? (a.tag === 'home' || a.isDefault || a.default || (a.label || '').toLowerCase().includes('home'))
+          : (a.tag === 'office' || (a.label || '').toLowerCase().includes('office') || (a.label || '').toLowerCase().includes('studio'))
+      );
+      return match?.fullAddress || match?.streetAddress;
+    };
+
     const resolvedAddress = selectedAddress === 'home'
-      ? (addresses.find(a => a.tag === 'home')?.streetAddress || 'Penthouse 402, Casa Botanica, 12th Main, Indiranagar')
-      : (addresses.find(a => a.tag === 'office')?.streetAddress || 'Tower 4B, 6th Floor, RMZ Ecoworld, Bellandur Outer Ring');
+      ? (findAddrText('home') || 'Penthouse 402, Casa Botanica, 12th Main, Indiranagar')
+      : (findAddrText('office') || 'Tower 4B, 6th Floor, RMZ Ecoworld, Bellandur Outer Ring');
 
     const orderId = `#ZYK-${Math.floor(10000 + Math.random() * 90000)}`;
 
     try {
+      let savedOrderId = orderId;
       if (uname) {
         // Build payload for backend
         const orderDtlsPayload = cartItems.map(item => ({
           uname: uname,
           fid: item.fid || item.FID || '1',
           fname: item.fname || item.FNAME || 'Artisanal Plate',
-          qty: Number(item.currentQty || item.qty || 1),
+          qty: Number(item.currentQty || item.qty || item.QTY || 1),
           unitPrice: Number(item.fprice || item.FPRICE || 0),
-          totalPrice: Number(item.fprice || item.FPRICE || 0) * Number(item.currentQty || 1),
+          totalPrice: Number(item.fprice || item.FPRICE || 0) * Number(item.currentQty || item.qty || item.QTY || 1),
           deliveryFee: 0,
           platformFee: 0,
           discountAmount: discountAmount,
@@ -204,7 +216,10 @@ function Billing() {
           orderStatus: "PAID"
         }));
 
-        await axiosInstance.post("/order-dtls/save", orderDtlsPayload);
+        const saveRes = await axiosInstance.post("/order-dtls/save", orderDtlsPayload);
+        if (Array.isArray(saveRes.data) && saveRes.data[0]?.id) {
+          savedOrderId = `#ZYK-${saveRes.data[0].id}`;
+        }
 
         // Delete from cart in DB
         await Promise.all(
@@ -220,7 +235,7 @@ function Billing() {
       setTimeout(() => {
         navigate('/order-confirmation', {
           state: {
-            orderId,
+            orderId: savedOrderId,
             cartItems,
             grandTotal,
             itemSubtotal,
@@ -236,27 +251,11 @@ function Billing() {
       }, 1200);
 
     } catch (error) {
-      console.warn("Backend order save fallback to local success:", error);
+      console.error("Failed to place order:", error);
       toast.dismiss(toastId);
-      toast.success("Order Secured! Transmitting to hearth... 🌿");
-
-      setTimeout(() => {
-        navigate('/order-confirmation', {
-          state: {
-            orderId,
-            cartItems,
-            grandTotal,
-            itemSubtotal,
-            discountAmount,
-            taxFee,
-            appliedCoupon,
-            resolvedAddress,
-            paymentMethod,
-            instructions,
-            placedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-          }
-        });
-      }, 1200);
+      setIsPlacingOrder(false);
+      const errMsg = error.response?.data?.error || error.response?.data?.message || "Could not place your order. Please try again.";
+      toast.error(errMsg);
     }
   };
 

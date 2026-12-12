@@ -15,7 +15,18 @@ function Home() {
   const navigate = useNavigate();
   const location = useLocation();
   const auth = localStorage.getItem("user");
-  const parsedUser = auth ? (auth.startsWith("{") ? JSON.parse(auth) : { username: auth }) : null;
+  let parsedUser = null;
+  if (auth) {
+    if (auth.startsWith("{")) {
+      try {
+        parsedUser = JSON.parse(auth);
+      } catch {
+        parsedUser = { username: auth };
+      }
+    } else {
+      parsedUser = { username: auth };
+    }
+  }
   const userNameDisplay = parsedUser?.username ? parsedUser.username : "Guest";
   const userInitials = parsedUser?.username ? parsedUser.username.substring(0, 2).toUpperCase() : "G";
 
@@ -26,9 +37,9 @@ function Home() {
   const [searchQuery, setSearchQuery] = useState("");
   const [favorites, setFavorites] = useState({});
 
-  // Real cart contents (only for signed-in users) — drives the floating cart bar on mobile
+  // Real cart contents (only for signed-in users) — drives the floating cart bar and header badge
   const [cartItems, setCartItems] = useState([]);
-  useEffect(() => {
+  const refreshCart = () => {
     if (!isLoggedIn() || !parsedUser?.username) {
       setCartItems([]);
       return;
@@ -36,9 +47,17 @@ function Home() {
     axiosInstance.get(`/orders/user/details/${parsedUser.username}`)
       .then(res => setCartItems(Array.isArray(res.data) ? res.data : []))
       .catch(() => setCartItems([]));
+  };
+  useEffect(() => {
+    refreshCart();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key]);
   const cartCount = cartItems.reduce((sum, i) => sum + (Number(i.qty ?? i.QTY) || 1), 0);
+  const cartTotal = cartItems.reduce((sum, i) => {
+    const unitPrice = Number(i.fprice ?? i.FPRICE ?? i.price ?? 0);
+    const qty = Number(i.qty ?? i.QTY ?? 1);
+    return sum + unitPrice * qty;
+  }, 0);
   const lastCartItem = cartItems[cartItems.length - 1];
   const lastCartName = lastCartItem ? (lastCartItem.fname || lastCartItem.FNAME || 'Your order') : '';
 
@@ -111,6 +130,7 @@ function Home() {
         setMobileMatchedItems(matched);
         const extra = matched.length > 1 ? ` +${matched.length - 1} more` : '';
         toast.success(`Added ${item.fname}${extra} to your cart 🌿`);
+        refreshCart();
         setMobileAutoConfirmCanceled(false);
         setMobileAutoConfirmProgress(100);
         setIsMobileAutoConfirmActive(true);
@@ -919,16 +939,21 @@ function Home() {
             navigate={navigate}
             userNameDisplay={userNameDisplay}
             userInitials={userInitials}
+            cartCount={cartCount}
           />
           {desktopTab === 'quick' ? (
             <DesktopQuickOrderContent
               navigate={navigate}
+              refreshCart={refreshCart}
             />
           ) : (
             <DesktopFoodContent
               favorites={favorites}
               toggleFavorite={toggleFavorite}
               navigate={navigate}
+              cartCount={cartCount}
+              cartTotal={cartTotal}
+              cartItems={cartItems}
             />
           )}
         </div>

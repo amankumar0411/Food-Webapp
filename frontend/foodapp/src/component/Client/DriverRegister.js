@@ -17,16 +17,39 @@ function DriverRegister() {
     });
 
     const addData = () => {
+        if (!user.uname.trim() || user.uname.trim().length > 20) {
+            toast.error("Driver username is required (max 20 characters).");
+            return;
+        }
+        if (!user.pass || user.pass.length < 6) {
+            toast.error("Password must be at least 6 characters.");
+            return;
+        }
+        if (!user.nm.trim()) {
+            toast.error("Full name is required.");
+            return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user.email.trim())) {
+            toast.error("Please enter a valid email address.");
+            return;
+        }
+        const cleanPhone = user.phno.replace(/\D/g, '');
+        if (cleanPhone.length < 10) {
+            toast.error("Please enter a valid 10-digit mobile number.");
+            return;
+        }
         const loadingToast = toast.loading("Creating Delivery Partner account...");
-        axiosInstance.post("/register/add", user)
+        axiosInstance.post("/register/add", { ...user, uname: user.uname.trim(), email: user.email.trim(), phno: cleanPhone })
             .then(() => {
                 toast.dismiss(loadingToast);
                 toast.success("Delivery Account Created! Please Sign In.");
                 navigate('/driver/login');
             })
-            .catch(() => {
+            .catch((err) => {
                 toast.dismiss(loadingToast);
-                toast.error("Registration Failed. Please check your details.");
+                const data = err.response?.data;
+                const firstFieldErr = data && typeof data === 'object' && !data.error && !data.message ? Object.values(data)[0] : null;
+                toast.error(data?.error || data?.message || firstFieldErr || "Registration Failed. Please check your details.");
             });
     };
 

@@ -115,7 +115,7 @@ public class OrderDtlsController {
 
     /** Customer: view their own paid order history */
     @GetMapping("/user/{uname}")
-    public List<Map<String, Object>> getByUser(@PathVariable String uname) {
+    public List<OrderDtls> getByUser(@PathVariable String uname) {
         access.requireSelfOrAdmin(uname);
         return service.getByUser(uname);
     }
@@ -129,18 +129,13 @@ public class OrderDtlsController {
 
     /** Admin: all paid orders. Merchant: only orders containing their own restaurant's dishes. */
     @GetMapping("/all")
-    public List<Map<String, Object>> getAll() {
-        List<Map<String, Object>> all = service.getAll();
+    public List<OrderDtls> getAll() {
+        List<OrderDtls> all = service.getAll();
         if (access.isAdmin()) return all;
         Set<String> mine = merchantFids();
-        return all.stream().filter(row -> {
-            for (Map.Entry<String, Object> e : row.entrySet()) {
-                if ("fid".equalsIgnoreCase(e.getKey())) {
-                    return e.getValue() != null && mine.contains(e.getValue().toString());
-                }
-            }
-            return false;
-        }).toList();
+        return all.stream()
+                .filter(o -> o.getFid() != null && mine.contains(o.getFid()))
+                .toList();
     }
 
     /** Admin / Merchant: update order lifecycle status (merchants: own restaurant's orders only) */
@@ -190,6 +185,9 @@ public class OrderDtlsController {
         }
         if (!access.isAdmin() && !access.currentUser().equals(existing.getDriverUname())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This order is not assigned to you");
+        }
+        if ("CANCELLED".equalsIgnoreCase(existing.getOrderStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cancelled order cannot be marked delivered");
         }
         return service.deliverOrder(id);
     }

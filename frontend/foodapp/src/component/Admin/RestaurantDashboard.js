@@ -227,27 +227,33 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
       if (Array.isArray(res.data) && res.data.length > 0) {
         // Adapt real backend orders into live KOT format
         const realKots = res.data.slice(0, 8).map((o, idx) => {
-          const status = (o.orderStatus || 'PAID').toUpperCase();
+          const status = (o.orderStatus || o.order_status || 'PAID').toUpperCase();
           let pipelineStatus = 'incoming';
-          if (status === 'PREPARING' || status === 'OUT_FOR_DELIVERY') pipelineStatus = 'in_prep';
-          if (status === 'DELIVERED') pipelineStatus = 'past';
+          if (status === 'PREPARING') pipelineStatus = 'in_prep';
+          else if (status === 'OUT_FOR_DELIVERY') pipelineStatus = 'ready';
+          else if (status === 'DELIVERED' || status === 'CANCELLED') pipelineStatus = 'past';
+
+          const orderNum = o.id || o.ID || (9400 + idx);
+          const driver = o.driverUname || o.driver_uname;
 
           return {
-            id: `ZK-${o.id || 9400 + idx}`,
-            tokenNumber: `#${(o.id || idx + 50) % 100}`,
-            patronName: o.uname || 'Valued Patron',
-            deliveryType: o.driverUname ? `Rider: ${o.driverUname}` : 'Guild Express',
-            address: o.address || 'Central Delivery Hub',
+            id: `ZK-${orderNum}`,
+            backendId: o.id || o.ID || null,
+            tokenNumber: `#${orderNum % 100}`,
+            patronName: o.uname || o.UNAME || 'Valued Patron',
+            deliveryType: driver ? `Rider: ${driver}` : 'Guild Express',
+            address: o.deliveryAddress || o.delivery_address || o.address || 'Central Delivery Hub',
             timeAgo: 'Just now',
-            amount: o.grandTotal || o.totalPrice || 450,
-            paymentStatus: o.paymentStatus || 'PAID Online',
+            amount: Number(o.grandTotal ?? o.grand_total ?? o.totalPrice ?? o.total_price ?? 450),
+            paymentStatus: o.paymentStatus || o.payment_status || 'PAID Online',
             pipelineStatus: pipelineStatus,
-            kitchenNote: 'Carefully packaged in compostable container',
+            prepRemainingSeconds: pipelineStatus === 'in_prep' ? 15 * 60 : undefined,
+            kitchenNote: o.notes || 'Carefully packaged in compostable container',
             items: [
               {
-                name: o.fname || 'Artisanal Selection',
-                qty: o.qty || 1,
-                price: o.totalPrice || 450,
+                name: o.fname || o.FNAME || 'Artisanal Selection',
+                qty: o.qty || o.QTY || 1,
+                price: Number(o.totalPrice ?? o.total_price ?? 450),
                 isVeg: true,
                 details: 'Standard guild craft'
               }
@@ -301,9 +307,19 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
   // ─────────────────────────────────────────────────────────────
   // 2. KOT DISPATCH ACTIONS
   // ─────────────────────────────────────────────────────────────
-  const handleAcceptOrder = (orderId, prepMinutes = 15) => {
+  const handleAcceptOrder = async (orderId, prepMinutes = 15) => {
     const buffer = isRushActive ? 10 : 0;
     const finalPrep = prepMinutes + buffer;
+    const target = kots.find(k => k.id === orderId);
+
+    if (target?.backendId) {
+      try {
+        await axiosInstance.put(`/order-dtls/status/${target.backendId}`, { orderStatus: 'PREPARING' });
+      } catch (err) {
+        toast.error(err.response?.data?.error || 'Could not update order status.');
+        return;
+      }
+    }
 
     setKots(prev =>
       prev.map(k => {
@@ -320,12 +336,30 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
     toast.success(`Order ${orderId} accepted! (${finalPrep}m prep queued to oven)`);
   };
 
-  const handleDeclineOrder = (orderId) => {
+  const handleDeclineOrder = async (orderId) => {
+    const target = kots.find(k => k.id === orderId);
+    if (target?.backendId) {
+      try {
+        await axiosInstance.put(`/order-dtls/status/${target.backendId}`, { orderStatus: 'CANCELLED' });
+      } catch (err) {
+        toast.error(err.response?.data?.error || 'Could not decline order.');
+        return;
+      }
+    }
     setKots(prev => prev.filter(k => k.id !== orderId));
     toast.error(`Order ${orderId} declined and patron notified.`);
   };
 
-  const handleMarkReady = (orderId) => {
+  const handleMarkReady = async (orderId) => {
+    const target = kots.find(k => k.id === orderId);
+    if (target?.backendId) {
+      try {
+        await axiosInstance.put(`/order-dtls/status/${target.backendId}`, { orderStatus: 'OUT_FOR_DELIVERY' });
+      } catch (err) {
+        toast.error(err.response?.data?.error || 'Could not mark order ready.');
+        return;
+      }
+    }
     setKots(prev =>
       prev.map(k => {
         if (k.id === orderId) {
@@ -382,6 +416,8 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
   // 4. DISH CATALOG & INVENTORY CONTROLS (86-ing & CRUD)
   // ─────────────────────────────────────────────────────────────
   const handleToggleStock = async (fid) => {
+    const target = dishes.find(d => d.fid === fid);
+    const wasInStock = Boolean(target?.inStock);
     try {
       // Optimistic update
       setDishes(prev =>
@@ -394,41 +430,48 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
         })
       );
 
-      // Persist to backend if possible
-      await axiosInstance.put(`/food/stock/${encodeURIComponent(fid)}`).catch(() => {});
+      await axiosInstance.put(`/food/stock/${encodeURIComponent(fid)}`);
 
-      const target = dishes.find(d => d.fid === fid);
-      if (target?.inStock) {
-        toast.error(`86-ed: "${target.fname}" is now paused on customer apps.`);
+      if (wasInStock) {
+        toast.error(`86-ed: "${target?.fname}" is now paused on customer apps.`);
       } else {
         toast.success(`Restocked: "${target?.fname}" is live on store feed!`);
       }
-    } catch {
-      toast.error('Failed to update stock status.');
+    } catch (err) {
+      // Revert optimistic update on failure
+      setDishes(prev =>
+        prev.map(d => (d.fid === fid && target ? target : d))
+      );
+      toast.error(err.response?.data?.error || 'Failed to update stock status.');
     }
   };
 
   const handleDeleteDish = async (fid, fname) => {
     if (!window.confirm(`Permanently remove "${fname}" from your menu catalog?`)) return;
     try {
-      await axiosInstance.delete(`/food/del/${encodeURIComponent(fid)}`).catch(() => {});
+      await axiosInstance.delete(`/food/del/${encodeURIComponent(fid)}`);
       setDishes(prev => prev.filter(d => d.fid !== fid));
       toast.success(`"${fname}" removed from catalog.`);
-    } catch {
-      toast.error('Could not delete dish.');
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Could not delete dish.');
     }
   };
 
-  const handleDuplicateDish = (dish) => {
-    const newId = `COPY-${Date.now().toString().slice(-4)}`;
+  const handleDuplicateDish = async (dish) => {
+    const newId = `CP-${Date.now().toString().slice(-6)}`;
     const cloned = {
       ...dish,
       fid: newId,
       fname: `${dish.fname} (Copy)`,
       soldCount: 0
     };
-    setDishes(prev => [cloned, ...prev]);
-    toast.success(`Cloned formula for "${dish.fname}".`);
+    try {
+      await axiosInstance.post('/food/add', cloned);
+      setDishes(prev => [cloned, ...prev]);
+      toast.success(`Cloned formula for "${dish.fname}".`);
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Could not duplicate dish.');
+    }
   };
 
   const handleOpenEditDrawer = (dish) => {
@@ -493,18 +536,20 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
 
     try {
       if (editingDishId) {
-        await axiosInstance.put(`/food/upd/${encodeURIComponent(editingDishId)}`, payload).catch(() => {});
+        await axiosInstance.put(`/food/upd/${encodeURIComponent(editingDishId)}`, payload);
         setDishes(prev => prev.map(d => (d.fid === editingDishId ? { ...d, ...payload } : d)));
         toast.success(`Updated "${payload.fname}" successfully.`);
       } else {
-        await axiosInstance.post('/food/add', payload).catch(() => {});
+        await axiosInstance.post('/food/add', payload);
         setDishes(prev => [{ ...payload, soldCount: 0 }, ...prev]);
         toast.success(`Published "${payload.fname}" to live customer menu!`);
       }
       setIsDrawerOpen(false);
     } catch (err) {
       console.error(err);
-      toast.error('Failed to save dish to backend.');
+      const data = err.response?.data;
+      const firstFieldErr = data && typeof data === 'object' && !data.error && !data.message ? Object.values(data)[0] : null;
+      toast.error(data?.error || data?.message || firstFieldErr || 'Failed to save dish to backend.');
     }
   };
 

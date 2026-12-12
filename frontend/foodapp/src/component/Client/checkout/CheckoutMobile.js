@@ -106,7 +106,7 @@ function CheckoutMobile({
                       <span className="font-label-sm text-label-sm uppercase px-2 py-0.5 bg-tertiary-fixed text-on-tertiary-fixed font-medium">Default</span>
                     </div>
                     <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5 truncate">
-                      {addresses.find(a => a.tag === 'home')?.streetAddress || 'Penthouse 402, Casa Botanica, 12th Main, Indiranagar'}
+                      {(addresses.find(a => a.tag === 'home' || a.isDefault || a.default || (a.label || '').toLowerCase().includes('home'))?.fullAddress || addresses.find(a => a.tag === 'home')?.streetAddress) || 'Penthouse 402, Casa Botanica, 12th Main, Indiranagar'}
                     </p>
                     <div className="flex items-center gap-1.5 mt-2 text-botanical-sage">
                       <span className="material-symbols-outlined text-[16px]">timer</span>
@@ -136,7 +136,7 @@ function CheckoutMobile({
                       <span className="font-label-sm text-label-sm text-on-surface-variant uppercase">Office</span>
                     </div>
                     <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5 truncate">
-                      {addresses.find(a => a.tag === 'office')?.streetAddress || 'Tower 4B, 6th Floor, RMZ Ecoworld, Bellandur Outer Ring'}
+                      {(addresses.find(a => a.tag === 'office' || (a.label || '').toLowerCase().includes('office') || (a.label || '').toLowerCase().includes('studio'))?.fullAddress || addresses.find(a => a.tag === 'office')?.streetAddress) || 'Tower 4B, 6th Floor, RMZ Ecoworld, Bellandur Outer Ring'}
                     </p>
                     <div className="flex items-center gap-1.5 mt-2 text-on-surface-variant">
                       <span className="material-symbols-outlined text-[16px]">corporate_fare</span>
