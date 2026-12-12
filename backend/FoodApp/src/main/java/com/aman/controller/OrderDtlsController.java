@@ -6,6 +6,7 @@ import com.aman.model.OrderDtls;
 import com.aman.repository.FoodRepository;
 import com.aman.service.OrderDtlsService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -35,6 +36,9 @@ public class OrderDtlsController {
 
     @Autowired
     private AccessControl access;
+
+    @Value("${app.order.delivery-fee:58.0}")
+    private double deliveryFee = 58.0;
 
     /** fids of dishes the current merchant owns (empty if they have no restaurant). */
     private Set<String> merchantFids() {
@@ -92,17 +96,18 @@ public class OrderDtlsController {
             }
         }
 
-        double secureGrandTotal = Math.max(0.0, Math.round((subtotal + 58.0 - serverDiscount) * 100.0) / 100.0);
+        double secureGrandTotal = Math.max(0.0, Math.round((subtotal + deliveryFee - serverDiscount) * 100.0) / 100.0);
 
         final double finalDiscount = serverDiscount;
         final String finalCode = validatedCode;
 
         items.forEach(item -> {
             item.setPaymentDate(now);
+            item.setDeliveryFee(deliveryFee);
             item.setDiscountAmount(finalDiscount);
             item.setCouponCode(finalCode);
             item.setGrandTotal(secureGrandTotal);
-            // No payment gateway is integrated yet, so every accepted order starts as PAID.
+            // Verified payment or fallback checkout starts as PAID until fulfillment updates it.
             // Client-supplied statuses and driver assignment are ignored.
             item.setPaymentStatus("PAID");
             item.setOrderStatus("PAID");
@@ -111,6 +116,11 @@ public class OrderDtlsController {
         });
         service.saveAll(items);
         return items;
+    }
+
+    @GetMapping("/pricing")
+    public Map<String, Object> getPricing() {
+        return Map.of("deliveryFee", deliveryFee);
     }
 
     /** Customer: view their own paid order history */

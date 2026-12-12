@@ -19,6 +19,7 @@ function Billing() {
   const [discountAmount, setDiscountAmount] = useState(0);
   const [isCouponApplying, setIsCouponApplying] = useState(false);
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
+  const [deliveryFee, setDeliveryFee] = useState(58);
   const [loading, setLoading] = useState(true);
 
   // Responsive Breakpoint check matching 1024px standard
@@ -51,70 +52,25 @@ function Billing() {
       // 2. Saved addresses
       axiosInstance.get(`/api/addresses/${uname}`)
         .then(res => {
-          if (Array.isArray(res.data) && res.data.length > 0) {
-            setAddresses(res.data);
-          } else {
-            setAddresses([
-              {
-                id: '1',
-                tag: 'home',
-                label: 'Casa Botanica (Home)',
-                streetAddress: 'Penthouse 402, Casa Botanica, 12th Main, Indiranagar',
-                locality: 'Indiranagar',
-                city: 'Bengaluru',
-                pincode: '560038'
-              },
-              {
-                id: '2',
-                tag: 'office',
-                label: 'Atelier Studio (Office)',
-                streetAddress: 'Tower 4B, 6th Floor, RMZ Ecoworld, Bellandur Outer Ring',
-                locality: 'Bellandur',
-                city: 'Bengaluru',
-                pincode: '560103'
-              }
-            ]);
-          }
+          setAddresses(Array.isArray(res.data) ? res.data : []);
         })
         .catch(() => {
-          setAddresses([
-            {
-              id: '1',
-              tag: 'home',
-              label: 'Casa Botanica (Home)',
-              streetAddress: 'Penthouse 402, Casa Botanica, 12th Main, Indiranagar',
-              locality: 'Indiranagar',
-              city: 'Bengaluru',
-              pincode: '560038'
-            },
-            {
-              id: '2',
-              tag: 'office',
-              label: 'Atelier Studio (Office)',
-              streetAddress: 'Tower 4B, 6th Floor, RMZ Ecoworld, Bellandur Outer Ring',
-              locality: 'Bellandur',
-              city: 'Bengaluru',
-              pincode: '560103'
-            }
-          ]);
+          setAddresses([]);
         });
+
+      // 3. Server-configured delivery fee
+      axiosInstance.get('/order-dtls/pricing')
+        .then(res => {
+          const fee = Number(res.data?.deliveryFee);
+          if (!Number.isNaN(fee) && fee >= 0) setDeliveryFee(fee);
+        })
+        .catch(() => {});
     } else {
       // Signed-out visitors have no cart: ask them to sign in (they come back here afterwards)
       setCartItems([]);
+      setAddresses([]);
       setLoading(false);
       navigate('/login', { state: { from: '/billing' } });
-      setAddresses([
-        {
-          id: '1',
-          tag: 'home',
-          label: 'Casa Botanica (Home)',
-          streetAddress: 'Penthouse 402, Casa Botanica, 12th Main, Indiranagar',
-          locality: 'Indiranagar',
-          city: 'Bengaluru',
-          pincode: '560038'
-        }
-      ]);
-      setLoading(false);
     }
   }, [uname, navigate]);
 
@@ -125,7 +81,7 @@ function Billing() {
     return sum + (unitPrice * qty);
   }, 0);
 
-  const taxFee = itemSubtotal > 0 ? 58 : 0;
+  const taxFee = itemSubtotal > 0 ? deliveryFee : 0;
   const grandTotal = Math.max(0, itemSubtotal + taxFee - (appliedCoupon ? discountAmount : 0));
 
   // Dynamic Server-Side Coupon Verification
@@ -188,8 +144,15 @@ function Billing() {
     };
 
     const resolvedAddress = selectedAddress === 'home'
-      ? (findAddrText('home') || 'Penthouse 402, Casa Botanica, 12th Main, Indiranagar')
-      : (findAddrText('office') || 'Tower 4B, 6th Floor, RMZ Ecoworld, Bellandur Outer Ring');
+      ? (findAddrText('home') || addresses[0]?.fullAddress || addresses[0]?.streetAddress || '')
+      : (findAddrText('office') || addresses[0]?.fullAddress || addresses[0]?.streetAddress || '');
+
+    if (!resolvedAddress) {
+      toast.error("Please add a delivery address in Account before placing your order.");
+      setIsPlacingOrder(false);
+      navigate('/account');
+      return;
+    }
 
     const orderId = `#ZYK-${Math.floor(10000 + Math.random() * 90000)}`;
 

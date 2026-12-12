@@ -1,9 +1,10 @@
 import axios from 'axios';
 
 const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+const configuredBaseUrl = (process.env.REACT_APP_API_URL || '').trim();
 
 const axiosInstance = axios.create({
-    baseURL: isLocal ? 'http://localhost:8080' : 'https://foodapp-api1.onrender.com',
+    baseURL: configuredBaseUrl || (isLocal ? 'http://localhost:8080' : 'https://foodapp-api1.onrender.com'),
 });
 
 // REQUEST INTERCEPTOR: Automatically add JWT token to every request

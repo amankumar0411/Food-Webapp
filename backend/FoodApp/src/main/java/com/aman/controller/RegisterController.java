@@ -36,6 +36,9 @@ public class RegisterController {
     @Autowired
     private com.aman.config.RateLimiter rateLimiter;
 
+    @Autowired
+    private com.aman.config.TokenBlacklistService tokenBlacklistService;
+
     // Number of trusted reverse proxies in front of the app (each appends one entry to X-Forwarded-For).
     // Render = 1 by default. Entries further LEFT than that are client-supplied and can be forged.
     @org.springframework.beans.factory.annotation.Value("${rate.limit.proxy-hops:1}")
@@ -244,6 +247,74 @@ public class RegisterController {
         rateLimiter.hit(accountKey, WINDOW_SECONDS);
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(Map.of("error", "Invalid credentials"));
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<?> logout(HttpServletRequest request) {
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            String token = authHeader.substring(7);
+            try {
+                tokenBlacklistService.revoke(token, jwtUtils.extractExpiration(token).toInstant());
+            } catch (Exception ignored) {
+                // Already expired or invalid; client session will still clear
+            }
+        }
+        return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
+    }
+
+    @PostMapping("/forgot-password/request")
+    public ResponseEntity<?> requestPasswordReset(@RequestBody Map<String, String> payload, HttpServletRequest request) {
+        String identifier = payload == null ? null : payload.get("identifier");
+        if (identifier == null || identifier.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Username, email, or phone number required"));
+        }
+        String idKey = "otp-request:reset:" + normalizeIdentifier(identifier);
+        String ipKey = "otp-request-ip:" + clientIp(request);
+        if (rateLimiter.isLimited(idKey, OTP_REQUEST_MAX_PER_IDENTIFIER)) {
+            return tooManyRequests(idKey, "Too many reset codes requested.");
+        }
+        if (rateLimiter.isLimited(ipKey, OTP_REQUEST_MAX_PER_IP)) {
+            return tooManyRequests(ipKey, "Too many reset codes requested.");
+        }
+        rateLimiter.hit(idKey, WINDOW_SECONDS);
+        rateLimiter.hit(ipKey, WINDOW_SECONDS);
+
+        String code = rservice.requestPasswordResetOtp(identifier);
+        Map<String, String> response = new HashMap<>();
+        response.put("message", "If an eligible account exists, a password reset code has been dispatched.");
+        if (code != null && rservice.isOtpDemoEnabled()) {
+            response.put("demoOtp", code);
+        }
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/forgot-password/reset")
+    public ResponseEntity<?> resetPassword(@RequestBody Map<String, String> payload) {
+        String identifier = payload == null ? null : payload.get("identifier");
+        String otpCode = payload == null ? null : payload.get("otpCode");
+        String newPassword = payload == null ? null : payload.get("newPassword");
+
+        if (identifier == null || identifier.isBlank() || otpCode == null || otpCode.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Identifier and reset code are required"));
+        }
+        if (newPassword == null || newPassword.length() < 6) {
+            return ResponseEntity.badRequest().body(Map.of("error", "New password must be at least 6 characters"));
+        }
+
+        String verifyKey = "otp-verify:reset:" + normalizeIdentifier(identifier);
+        if (rateLimiter.isLimited(verifyKey, OTP_VERIFY_MAX_FAILURES)) {
+            return tooManyRequests(verifyKey, "Too many incorrect reset codes.");
+        }
+
+        boolean ok = rservice.resetPasswordWithOtp(identifier, otpCode, newPassword);
+        if (!ok) {
+            rateLimiter.hit(verifyKey, WINDOW_SECONDS);
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "Invalid or expired reset code"));
+        }
+        rateLimiter.reset(verifyKey);
+        return ResponseEntity.ok(Map.of("message", "Password updated successfully. You may now sign in."));
     }
 
     // ── PROFILE ENDPOINTS ─────────────────────────────────────────────────────

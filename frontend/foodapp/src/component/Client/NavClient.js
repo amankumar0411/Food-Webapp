@@ -7,14 +7,14 @@ function NavClient({ toggleTheme, isDark, searchQuery, setSearchQuery, isHomePag
 
   const clientItems = [
     { label: "Home", href: "/" },
-    ...(isDriver ? [{ label: "🛵 Fleet Dashboard", href: "/driver/dashboard" }] : [
-      { label: "Cart", href: "/addorder" },
+    ...(isDriver ? [{ label: "Fleet Dashboard", href: "/driver/dashboard" }] : [
+      { label: "Cart", href: "/cart" },
     ]),
     { label: "My Account", href: "/account" },
   ];
 
   return (
-    <HeaderNavigationBase 
+    <HeaderNavigationBase
       brandName="FOOD APP"
       items={clientItems}
       toggleTheme={toggleTheme}

@@ -250,4 +250,35 @@ public class RegisterService {
         }
         return false;
     }
+
+    /**
+     * Generates a 6-digit password reset OTP for a non-admin account (by username, email, or phone).
+     * Returns null when no eligible account matches (controller must return a generic response).
+     */
+    public String requestPasswordResetOtp(String rawIdentifier) {
+        Register existing = findByIdentifier(rawIdentifier);
+        if (existing == null || "admin".equalsIgnoreCase(existing.getRole())) {
+            return null;
+        }
+        String key = "reset:" + existing.getUname().trim().toLowerCase();
+        return requestOtp(key);
+    }
+
+    /**
+     * Verifies the password reset OTP and sets the new BCrypt-hashed password.
+     */
+    public boolean resetPasswordWithOtp(String rawIdentifier, String otpCode, String newPass) {
+        if (newPass == null || newPass.length() < 6) return false;
+        Register existing = findByIdentifier(rawIdentifier);
+        if (existing == null || "admin".equalsIgnoreCase(existing.getRole())) {
+            return false;
+        }
+        String key = "reset:" + existing.getUname().trim().toLowerCase();
+        if (!consumeOtp(key, otpCode)) {
+            return false;
+        }
+        existing.setPass(passwordEncoder.encode(newPass));
+        rrepo.save(existing);
+        return true;
+    }
 }

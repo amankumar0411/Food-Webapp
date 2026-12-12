@@ -167,4 +167,19 @@ public class VoiceOrderServiceTest {
         assertTrue(oos.getMatchedItems().isEmpty());
         assertEquals(1, oos.getUnmatchedItems().size());
     }
+
+    @Test
+    public void testUndecodableBinaryAudioReturnsEmptyWithoutHardcodedFallback() {
+        MockMultipartFile binaryBlob = new MockMultipartFile(
+                "file",
+                "blob",
+                "audio/webm",
+                new byte[] { 0x00, 0x01, 0x02, 0x03 }
+        );
+        VoiceOrderResponse response = voiceOrderService.processVoiceOrder(binaryBlob, "alice");
+        assertNotNull(response);
+        assertEquals("", response.getTranscript());
+        assertTrue(response.getMatchedItems().isEmpty());
+        assertNull(response.getRedirectTo());
+    }
 }

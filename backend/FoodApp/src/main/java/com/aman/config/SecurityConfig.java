@@ -13,6 +13,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
+import java.util.Arrays;
 import java.util.List;
 
 @Configuration
@@ -26,6 +27,9 @@ public class SecurityConfig {
     @Value("${swagger.enabled:false}")
     private boolean swaggerEnabled;
 
+    @Value("${cors.allowed-origins:http://localhost:3000,https://foodapp-tw.vercel.app,https://foodapp-aec.vercel.app}")
+    private String corsAllowedOrigins;
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -38,11 +42,11 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(request -> {
                 org.springframework.web.cors.CorsConfiguration config =
                         new org.springframework.web.cors.CorsConfiguration();
-                config.setAllowedOrigins(List.of(
-                    "http://localhost:3000",
-                    "https://foodapp-tw.vercel.app",
-                    "https://foodapp-aec.vercel.app"
-                ));
+                List<String> origins = Arrays.stream(corsAllowedOrigins.split(","))
+                        .map(String::trim)
+                        .filter(s -> !s.isEmpty())
+                        .toList();
+                config.setAllowedOrigins(origins.isEmpty() ? List.of("http://localhost:3000") : origins);
                 config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
                 config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
                 config.setAllowCredentials(true);
@@ -55,13 +59,15 @@ public class SecurityConfig {
             // ── ROUTE AUTHORISATION ───────────────────────────────────────────────
             .authorizeHttpRequests(auth -> {
                 // Account endpoints — must be logged in (ownership is checked in RegisterController)
-                auth.requestMatchers("/register/profile/**", "/register/change-password/**").authenticated();
+                auth.requestMatchers("/register/profile/**", "/register/change-password/**", "/register/logout").authenticated();
 
                 // Public endpoints
                 auth.requestMatchers("/register/**").permitAll();
                 // /api/voice-order/** is NOT listed here: voice orders write to the caller's cart, so they need a login (anyRequest below)
                 auth.requestMatchers("/reviews/food/**").permitAll();
                 auth.requestMatchers("/api/restaurants/**").permitAll();
+                auth.requestMatchers("/api/payments/config").permitAll();
+                auth.requestMatchers("/order-dtls/pricing").permitAll();
                 auth.requestMatchers("/coupons/validate", "/coupons/active").permitAll();
 
                 // Admin & Merchant endpoints

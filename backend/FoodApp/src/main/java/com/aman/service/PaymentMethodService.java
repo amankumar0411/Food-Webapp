@@ -14,16 +14,7 @@ public class PaymentMethodService {
     private PaymentMethodRepository repo;
 
     public List<PaymentMethod> getPaymentMethods(String uname) {
-        List<PaymentMethod> list = repo.findByUnameOrderByIsDefaultDescCreatedAtDesc(uname);
-        if (list.isEmpty()) {
-            // Seed initial realistic cards/UPI if empty
-            PaymentMethod pm1 = new PaymentMethod(uname, "CARD", "HDFC Millennia", "•••• 4242 • Exp 08/28", true);
-            PaymentMethod pm2 = new PaymentMethod(uname, "UPI", "Google Pay", uname + "@okhdfcbank", false);
-            repo.save(pm1);
-            repo.save(pm2);
-            return repo.findByUnameOrderByIsDefaultDescCreatedAtDesc(uname);
-        }
-        return list;
+        return repo.findByUnameOrderByIsDefaultDescCreatedAtDesc(uname);
     }
 
     public PaymentMethod addPaymentMethod(PaymentMethod method) {
@@ -37,6 +28,21 @@ public class PaymentMethodService {
             }
         }
         return repo.save(method);
+    }
+
+    public PaymentMethod setDefaultPaymentMethod(Long id, String uname) {
+        List<PaymentMethod> existing = repo.findByUnameOrderByIsDefaultDescCreatedAtDesc(uname);
+        PaymentMethod target = null;
+        for (PaymentMethod pm : existing) {
+            if (pm.getId().equals(id)) {
+                pm.setDefault(true);
+                target = pm;
+            } else if (pm.isDefault()) {
+                pm.setDefault(false);
+            }
+            repo.save(pm);
+        }
+        return target;
     }
 
     public java.util.Optional<PaymentMethod> getById(Long id) {

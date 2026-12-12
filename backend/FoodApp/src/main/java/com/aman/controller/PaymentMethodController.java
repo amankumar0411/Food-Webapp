@@ -36,6 +36,15 @@ public class PaymentMethodController {
         return paymentMethodService.addPaymentMethod(paymentMethod);
     }
 
+    @PutMapping("/{id}/default")
+    public ResponseEntity<?> setDefaultPaymentMethod(@PathVariable Long id) {
+        PaymentMethod existing = paymentMethodService.getById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment method not found"));
+        access.requireSelfOrAdmin(existing.getUname());
+        PaymentMethod updated = paymentMethodService.setDefaultPaymentMethod(id, existing.getUname());
+        return updated != null ? ResponseEntity.ok(updated) : ResponseEntity.notFound().build();
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deletePaymentMethod(@PathVariable Long id) {
         PaymentMethod existing = paymentMethodService.getById(id)

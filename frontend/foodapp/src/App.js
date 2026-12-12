@@ -1,17 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import './App.css';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import "bootstrap/dist/css/bootstrap.css";
 import Grainient from './component/common/Grainient';
 
-// ADMIN COMPONENTS
+// ADMIN COMPONENTS (eager Nav + lazy heavy portals)
 import Nav from './component/Admin/Nav';
-import Addfood from './component/Admin/Addfood';
-import RestaurantDashboard from './component/Admin/RestaurantDashboard';
-import UpdateFood from './component/Admin/UpdateFood';
-import DeleteFood from './component/Admin/DeleteFood';
-import AdminOrders from './component/Admin/AdminOrders';
-import AdminOrderDtls from './component/Admin/AdminOrderDtls';
 // CLIENT COMPONENTS
 import NavClient from './component/Client/NavClient';
 import AddOrder from './component/Client/AddOrder';
@@ -20,19 +14,21 @@ import Register from './component/Client/Register';
 import Login from './component/Client/Login';
 import MerchantLogin from './component/Client/MerchantLogin';
 import MerchantRegister from './component/Client/MerchantRegister';
-import DriverLogin from './component/Client/DriverLogin';
-import DriverRegister from './component/Client/DriverRegister';
-import DriverDashboard from './component/Client/DriverDashboard';
 import Account from './component/Client/Account';
 import ProtectedRoute from './component/common/ProtectedRoute';
 import Home from './component/Client/Home';
-import OrderConfirmation from './component/Client/checkout/OrderConfirmation';
-import OrderTracking from './component/Client/checkout/OrderTracking';
 import CategoryMenu from './component/Client/CategoryMenu';
 import RestaurantMenu from './component/Client/RestaurantMenu';
-import AdminCoupons from './component/Admin/AdminCoupons';
-
 import { Toaster } from 'react-hot-toast';
+
+const RestaurantDashboard = lazy(() => import('./component/Admin/RestaurantDashboard'));
+const AdminOrderDtls = lazy(() => import('./component/Admin/AdminOrderDtls'));
+const AdminCoupons = lazy(() => import('./component/Admin/AdminCoupons'));
+const DriverLogin = lazy(() => import('./component/Client/DriverLogin'));
+const DriverRegister = lazy(() => import('./component/Client/DriverRegister'));
+const DriverDashboard = lazy(() => import('./component/Client/DriverDashboard'));
+const OrderConfirmation = lazy(() => import('./component/Client/checkout/OrderConfirmation'));
+const OrderTracking = lazy(() => import('./component/Client/checkout/OrderTracking'));
 
 /**
  * Medium #11 — localStorage is XSS-accessible (tradeoff vs httpOnly cookies).
@@ -162,6 +158,7 @@ function App() {
         zIndex: 1, 
         minHeight: (isHomePage || isAccountPage || isCartOrCheckoutPage || isMenuPage || isMerchantDashboard) ? '100vh' : 'auto' 
       }}>
+        <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm text-stone-600">Loading...</div>}>
         <Routes>
           {/* PUBLIC ROUTES */}
           <Route path="/" element={<Home />} />
@@ -196,11 +193,11 @@ function App() {
           <Route path="/merchant/dashboard" element={<ProtectedRoute allowedRoles={['admin', 'merchant']}><RestaurantDashboard searchQuery={searchQuery} /></ProtectedRoute>} />
           {isMerchantOrAdmin && (
             <>
-              <Route path="/addfood" element={<Addfood />} />
+              <Route path="/addfood" element={<Navigate to="/merchant/dashboard" replace />} />
               <Route path="/foodlist" element={<RestaurantDashboard searchQuery={searchQuery} />} />
-              <Route path="/updatefood" element={<UpdateFood />} />
-              <Route path="/deletefood" element={<DeleteFood />} />
-              <Route path="/adminorders" element={<AdminOrders />} />
+              <Route path="/updatefood" element={<Navigate to="/merchant/dashboard" replace />} />
+              <Route path="/deletefood" element={<Navigate to="/merchant/dashboard" replace />} />
+              <Route path="/adminorders" element={<Navigate to="/adminorderdtls" replace />} />
               <Route path="/adminorderdtls" element={<AdminOrderDtls />} />
             </>
           )}
@@ -209,6 +206,7 @@ function App() {
           {/* Fallback to Home */}
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
+        </Suspense>
       </div>
     </div>
   );

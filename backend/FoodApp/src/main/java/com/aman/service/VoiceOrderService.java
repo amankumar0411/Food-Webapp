@@ -11,13 +11,15 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.regex.Matcher;
@@ -120,17 +122,16 @@ public class VoiceOrderService {
             return "";
         }
 
-        // If environment variable GEMINI_API_KEY or OPENAI_API_KEY is available, we call LLM/STT endpoint
-        String envGemini = System.getenv("GEMINI_API_KEY");
-        String envOpenAi = System.getenv("OPENAI_API_KEY");
+        String resolvedOpenAi = (openAiApiKey != null && !openAiApiKey.isBlank()) ? openAiApiKey : System.getenv("OPENAI_API_KEY");
+        String resolvedGemini = (geminiApiKey != null && !geminiApiKey.isBlank()) ? geminiApiKey : System.getenv("GEMINI_API_KEY");
 
-        if (envOpenAi != null && !envOpenAi.isBlank()) {
-            String whisperResult = callWhisperApi(file, envOpenAi);
+        if (resolvedOpenAi != null && !resolvedOpenAi.isBlank()) {
+            String whisperResult = callWhisperApi(file, resolvedOpenAi);
             if (whisperResult != null && !whisperResult.isBlank()) return whisperResult;
         }
 
-        if (envGemini != null && !envGemini.isBlank()) {
-            String geminiResult = callGeminiSttApi(file, envGemini);
+        if (resolvedGemini != null && !resolvedGemini.isBlank()) {
+            String geminiResult = callGeminiSttApi(file, resolvedGemini);
             if (geminiResult != null && !geminiResult.isBlank()) return geminiResult;
         }
 
@@ -156,7 +157,7 @@ public class VoiceOrderService {
             }
         } catch (Exception ignored) {}
 
-        return "order chicken fried with bread"; // Default fallback transcript for audio samples
+        return "";
     }
 
     /**
@@ -234,20 +235,76 @@ public class VoiceOrderService {
         return result;
     }
 
-    // Helper method for Whisper API call
+    private static final HttpClient STT_HTTP_CLIENT = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
+    private static final ObjectMapper STT_MAPPER = new ObjectMapper();
+
+    // OpenAI Whisper REST Speech-to-Text
     private String callWhisperApi(MultipartFile file, String apiKey) {
         try {
-            // Implementation placeholder for OpenAI Whisper REST call
+            String boundary = "----ZaykaSttBoundary" + UUID.randomUUID().toString().replace("-", "");
+            String filename = (file.getOriginalFilename() != null && !file.getOriginalFilename().isBlank())
+                    ? file.getOriginalFilename() : "audio.webm";
+            String contentType = (file.getContentType() != null && !file.getContentType().isBlank())
+                    ? file.getContentType() : "audio/webm";
+
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            baos.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\nwhisper-1\r\n")
+                    .getBytes(StandardCharsets.UTF_8));
+            baos.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + filename
+                    + "\"\r\nContent-Type: " + contentType + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            baos.write(file.getBytes());
+            baos.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create("https://api.openai.com/v1/audio/transcriptions"))
+                    .timeout(Duration.ofSeconds(25))
+                    .header("Authorization", "Bearer " + apiKey.trim())
+                    .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(baos.toByteArray()))
+                    .build();
+
+            HttpResponse<String> response = STT_HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                JsonNode root = STT_MAPPER.readTree(response.body());
+                return root.path("text").asText("").trim();
+            }
             return null;
         } catch (Exception e) {
             return null;
         }
     }
 
-    // Helper method for Gemini Speech call
+    // Google Gemini multimodal audio transcription
     private String callGeminiSttApi(MultipartFile file, String apiKey) {
         try {
-            // Implementation placeholder for Gemini multimodal call
+            String mimeType = (file.getContentType() != null && !file.getContentType().isBlank())
+                    ? file.getContentType() : "audio/webm";
+            String b64 = Base64.getEncoder().encodeToString(file.getBytes());
+
+            Map<String, Object> body = Map.of(
+                    "contents", List.of(Map.of(
+                            "parts", List.of(
+                                    Map.of("text", "Transcribe this food order audio into plain English text only. Output only the spoken words."),
+                                    Map.of("inline_data", Map.of("mime_type", mimeType, "data", b64))
+                            )
+                    ))
+            );
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + apiKey.trim()))
+                    .timeout(Duration.ofSeconds(25))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(STT_MAPPER.writeValueAsString(body)))
+                    .build();
+
+            HttpResponse<String> response = STT_HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                JsonNode root = STT_MAPPER.readTree(response.body());
+                return root.path("candidates").path(0).path("content").path("parts").path(0).path("text")
+                        .asText("").trim();
+            }
             return null;
         } catch (Exception e) {
             return null;

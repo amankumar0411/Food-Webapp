@@ -25,44 +25,6 @@ function RegisterMobile({
 
           {/* SignUp Card */}
           <section className="bg-white rounded-[28px] p-5 sm:p-6 shadow-editorial border border-[#f0e8d9]">
-            {/* Social Quick Buttons */}
-            <div className="grid grid-cols-2 gap-3">
-              {/* Google Sign Up */}
-              <button 
-                className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-[#ded5c2] bg-white active:bg-[#fbf7f0] transition-colors cursor-pointer" 
-                type="button"
-                onClick={() => alert("Connecting to Google registration...")}
-              >
-                <svg className="w-4 h-4" viewBox="0 0 24 24">
-                  <path d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z" fill="#4285F4"></path>
-                  <path d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.35 24 12 24z" fill="#34A853"></path>
-                  <path d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z" fill="#FBBC05"></path>
-                  <path d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.35 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z" fill="#EA4335"></path>
-                </svg>
-                <span className="text-[11px] font-semibold tracking-widest text-[#2c2b28] uppercase">GOOGLE</span>
-              </button>
-
-              {/* Apple Sign Up */}
-              <button 
-                className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-[#ded5c2] bg-white active:bg-[#fbf7f0] transition-colors cursor-pointer" 
-                type="button"
-                onClick={() => alert("Connecting to Apple ID registration...")}
-              >
-                <svg className="w-4 h-4 fill-current text-black" viewBox="0 0 170 170">
-                  <path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.16-1.9-14.42-6.08-3.69-3.07-7.66-7.85-11.91-14.34-6.42-9.78-11.45-21.2-15.08-34.27-3.63-13.06-5.45-25.13-5.45-36.21 0-15.09 3.78-27.57 11.35-37.44 7.57-9.87 17.06-14.93 28.47-15.19 4.35 0 9.28 1.17 14.78 3.52 5.51 2.34 9.4 3.57 11.68 3.69 1.9 0 5.92-1.3 12.06-3.91 6.13-2.61 11.66-3.74 16.59-3.41 12.72.63 22.84 4.96 30.36 12.98-10.96 6.64-16.32 15.82-16.08 27.54.26 9.27 3.82 17.09 10.68 23.47 6.86 6.38 15.03 10.02 24.51 10.93-2.11 6.6-4.75 13.02-7.91 19.26zM119.22 31.42c0-7.39 2.67-14.51 8.01-21.36 5.34-6.85 11.97-10.74 19.9-11.68.21 1.05.32 2.05.32 3 0 7.39-2.73 14.5-8.19 21.33-5.46 6.84-12.18 10.74-20.16 11.71-.11-1-.18-2-.18-3z"></path>
-                </svg>
-                <span className="text-[11px] font-semibold tracking-widest text-[#2c2b28] uppercase">APPLE</span>
-              </button>
-            </div>
-
-            {/* Divider */}
-            <div className="relative my-5 flex items-center justify-center">
-              <div className="border-t border-[#ede4d4] w-full"></div>
-              <span className="bg-white px-3 text-[10px] uppercase tracking-[0.18em] font-medium text-[#999182] absolute">
-                OR REGISTER WITH ZAYKA
-              </span>
-            </div>
-
             {/* Registration Form */}
             <form className="space-y-4" onSubmit={handleRegisterSubmit}>
               {/* Full Name Field */}

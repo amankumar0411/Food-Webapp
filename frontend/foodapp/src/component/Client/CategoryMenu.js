@@ -5,6 +5,7 @@ import axiosInstance from '../../api/axiosInstance';
 import toast from 'react-hot-toast';
 import FoodMenuSkeleton from '../common/FoodMenuSkeleton';
 import { requireLogin } from '../common/authGuard';
+import DishReviewsModal from '../common/DishReviewsModal';
 
 export default function CategoryMenu() {
   const { categoryId } = useParams();
@@ -16,6 +17,7 @@ export default function CategoryMenu() {
   const [error, setError] = useState(null);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
   const [cartCount, setCartCount] = useState(0);
+  const [selectedReviewDish, setSelectedReviewDish] = useState(null);
 
   const currentUser = localStorage.getItem('user');
 
@@ -194,9 +196,18 @@ export default function CategoryMenu() {
                         {dish.fname}
                       </h3>
                     </div>
-                    <span className="text-xs text-on-surface-variant capitalize mt-0.5 inline-block">
-                      {dish.category}
-                    </span>
+                    <div className="flex items-center justify-between gap-2 mt-0.5">
+                      <span className="text-xs text-on-surface-variant capitalize inline-block">
+                        {dish.category}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedReviewDish(dish)}
+                        className="text-[11px] font-bold text-primary hover:underline cursor-pointer bg-transparent border-0 p-0"
+                      >
+                        Reviews ★
+                      </button>
+                    </div>
                   </div>
 
                   {/* Price & Add Button */}
@@ -250,6 +261,9 @@ export default function CategoryMenu() {
             <span className="material-symbols-outlined text-sm">arrow_forward</span>
           </div>
         </aside>
+      )}
+      {selectedReviewDish && (
+        <DishReviewsModal dish={selectedReviewDish} onClose={() => setSelectedReviewDish(null)} />
       )}
     </div>
   );

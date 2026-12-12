@@ -14,16 +14,7 @@ public class AddressService {
     private AddressRepository repo;
 
     public List<Address> getAddresses(String uname) {
-        List<Address> list = repo.findByUnameOrderByIsDefaultDescCreatedAtDesc(uname);
-        if (list.isEmpty()) {
-            // Seed initial realistic defaults if user has none
-            Address addr1 = new Address(uname, "Home (Penthouse)", "Villa 42, Palm Meadows, Indiranagar 100ft Road, Bengaluru 560038", true, "Primary Sanctuary • 15-25m express");
-            Address addr2 = new Address(uname, "Studio / Lab", "EcoSpace Tech Park, Tower 3B, 4th Floor, Bellandur, Outer Ring Rd, Bengaluru 560103", false, "Office • Concierge Access");
-            repo.save(addr1);
-            repo.save(addr2);
-            return repo.findByUnameOrderByIsDefaultDescCreatedAtDesc(uname);
-        }
-        return list;
+        return repo.findByUnameOrderByIsDefaultDescCreatedAtDesc(uname);
     }
 
     public Address addAddress(Address address) {

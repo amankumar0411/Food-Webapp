@@ -26,6 +26,9 @@ public class JwtFilter extends OncePerRequestFilter {
     @Autowired
     private JwtUtils jwtUtils;
 
+    @Autowired(required = false)
+    private TokenBlacklistService tokenBlacklistService;
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
@@ -39,6 +42,10 @@ public class JwtFilter extends OncePerRequestFilter {
         }
 
         final String jwt = authHeader.substring(7);
+        if (tokenBlacklistService != null && tokenBlacklistService.isRevoked(jwt)) {
+            sendUnauthorized(response, "Session has been logged out. Please sign in again.");
+            return;
+        }
         String username = null;
 
         try {

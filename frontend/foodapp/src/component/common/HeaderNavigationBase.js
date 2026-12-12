@@ -1,9 +1,10 @@
 import React from 'react';
 import BrandLogo from './BrandLogo';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import axiosInstance from '../../api/axiosInstance';
 import './HeaderNavigation.css';
 
-export const HeaderNavigationBase = ({ items, brandName, toggleTheme, isDark, searchQuery, setSearchQuery, isHomePage }) => {
+export const HeaderNavigationBase = ({ items = [], brandName, toggleTheme, isDark, searchQuery, setSearchQuery, isHomePage }) => {
     const navigate = useNavigate();
     const location = useLocation();
     const rawUser = localStorage.getItem("user");
@@ -16,12 +17,23 @@ export const HeaderNavigationBase = ({ items, brandName, toggleTheme, isDark, se
         }
     }
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
+        try {
+            if (localStorage.getItem("token")) {
+                await axiosInstance.post("/register/logout");
+            }
+        } catch {
+            // Proceed with local session clear even if server call fails
+        }
         localStorage.removeItem("user");
         localStorage.removeItem("token");
         localStorage.removeItem("role");
         window.location.href = "/";
     };
+
+    const flatNavLinks = items.flatMap(item =>
+        Array.isArray(item.items) && item.items.length > 0 ? item.items : [item]
+    ).filter(item => item && item.href && item.href !== '#');
 
     return (
         <>
@@ -29,8 +41,13 @@ export const HeaderNavigationBase = ({ items, brandName, toggleTheme, isDark, se
             <header className="stitch-top-header">
                 <div className="stitch-header-inner">
                     {/* Brand logo (same mark on every page) */}
-                    <div className="stitch-brand-center">
+                    <div className="stitch-brand-center flex items-center gap-2">
                         <BrandLogo size="sm" />
+                        {brandName && (
+                            <span className="hidden md:inline-block text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-surface-container text-on-surface-variant">
+                                {brandName}
+                            </span>
+                        )}
                     </div>
                     {/* Location Pill / Brand */}
                     <div className="stitch-location-pill" onClick={() => navigate('/')}>
@@ -46,16 +63,42 @@ export const HeaderNavigationBase = ({ items, brandName, toggleTheme, isDark, se
                         </div>
                     </div>
 
+                    {/* Dynamic Portal Links & Optional Search */}
+                    <div className="hidden lg:flex items-center gap-3">
+                        {typeof setSearchQuery === 'function' && (
+                            <input
+                                type="text"
+                                value={searchQuery || ''}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                placeholder={isHomePage ? "Search dishes..." : "Filter menu..."}
+                                className="px-3 py-1.5 rounded-full text-xs bg-surface-container border border-surface-dim/50 focus:outline-none focus:border-primary w-44"
+                            />
+                        )}
+                        {flatNavLinks.map((link) => (
+                            <Link
+                                key={link.href}
+                                to={link.href}
+                                className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors no-underline ${
+                                    location.pathname === link.href
+                                        ? 'bg-primary text-white'
+                                        : 'text-on-surface-variant hover:text-primary hover:bg-surface-container'
+                                }`}
+                            >
+                                {link.label}
+                            </Link>
+                        ))}
+                    </div>
+
                     {/* Search & Actions */}
                     <div className="stitch-header-actions">
-                        <button 
-                            className="stitch-header-btn" 
+                        <button
+                            className="stitch-header-btn"
                             onClick={() => navigate('/?tab=quick')}
                             title="Quick Voice Order"
                         >
                             <span className="material-symbols-outlined" style={{ color: 'var(--primary-color)' }}>mic</span>
                         </button>
-                        
+
                         <div className="theme-switch-wrapper" style={{ scale: 0.75 }}>
                             <span className="theme-switch-icon text-warning">☀️</span>
                             <label className="theme-switch">
@@ -65,15 +108,15 @@ export const HeaderNavigationBase = ({ items, brandName, toggleTheme, isDark, se
                             <span className="theme-switch-icon text-info">🌙</span>
                         </div>
 
-                        <button 
-                            className="stitch-avatar-btn" 
+                        <button
+                            className="stitch-avatar-btn"
                             onClick={() => navigate('/account')}
                             title={user.username || "Account"}
                         >
                             <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>person</span>
                         </button>
 
-                        <button className="stitch-logout-btn" onClick={handleLogout}>
+                        <button className="stitch-logout-btn" onClick={handleLogout} title="Log Out">
                             <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>logout</span>
                         </button>
                     </div>
@@ -84,17 +127,17 @@ export const HeaderNavigationBase = ({ items, brandName, toggleTheme, isDark, se
             <nav className="stitch-bottom-nav">
                 <div className="stitch-bottom-nav-inner">
                     {/* 1. Food */}
-                    <Link 
-                        to="/" 
-                        className={`stitch-nav-item ${location.pathname === '/' ? 'active' : ''}`}
+                    <Link
+                        to="/"
+                        className={`stitch-nav-item ${location.pathname === '/' && !location.search.includes('filter=') ? 'active' : ''}`}
                     >
                         <span className="material-symbols-outlined fill">restaurant</span>
                         <span className="stitch-nav-label">Food</span>
                     </Link>
 
                     {/* 2. EatRight with NEW Badge */}
-                    <Link 
-                        to="/?filter=eatright" 
+                    <Link
+                        to="/?filter=eatright"
                         className={`stitch-nav-item ${location.search.includes('eatright') ? 'active' : ''}`}
                     >
                         <div className="stitch-nav-icon-wrap">
@@ -105,8 +148,8 @@ export const HeaderNavigationBase = ({ items, brandName, toggleTheme, isDark, se
                     </Link>
 
                     {/* 3. Reorder / Cart */}
-                    <Link 
-                        to="/account" 
+                    <Link
+                        to="/account"
                         className={`stitch-nav-item ${location.pathname === '/account' ? 'active' : ''}`}
                     >
                         <span className="material-symbols-outlined">history</span>
@@ -114,9 +157,9 @@ export const HeaderNavigationBase = ({ items, brandName, toggleTheme, isDark, se
                     </Link>
 
                     {/* 4. Yellow Offers Flame Button */}
-                    <Link 
-                        to="/?filter=offers" 
-                        className="stitch-offers-flame-btn"
+                    <Link
+                        to="/?filter=offers"
+                        className={`stitch-offers-flame-btn ${location.search.includes('offers') ? 'ring-2 ring-primary' : ''}`}
                     >
                         <span className="material-symbols-outlined fill">local_fire_department</span>
                         <div className="stitch-offers-text">

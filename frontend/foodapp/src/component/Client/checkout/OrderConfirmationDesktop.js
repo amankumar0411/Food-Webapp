@@ -363,7 +363,7 @@ function OrderConfirmationDesktop({
               <div className="flex items-center gap-3 shrink-0">
                 <button 
                   className="px-4 py-2.5 rounded bg-surface-container-lowest hover:bg-surface text-charcoal-ink font-label-sm text-label-sm uppercase tracking-wider transition-colors shadow-sm flex items-center gap-1.5 cursor-pointer" 
-                  onClick={() => alert('Digital receipt sent to registered email & WhatsApp.')} 
+                  onClick={() => window.print()} 
                   type="button"
                 >
                   <span className="material-symbols-outlined text-[16px]">receipt_long</span>

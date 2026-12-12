@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import axiosInstance from '../../api/axiosInstance';
+import toast from 'react-hot-toast';
 
 const POLL_INTERVAL = 15000;
 
@@ -80,9 +81,10 @@ function AdminOrderDtls() {
     axiosInstance.put(`/order-dtls/status/${id}`, { orderStatus: newStatus })
       .then(() => {
         setRecords(prev => prev.map(r => (r.id === id || r.ID === id) ? { ...r, orderStatus: newStatus, order_status: newStatus } : r));
+        toast.success(`Order updated to ${newStatus}`);
       })
       .catch(() => {
-        alert("Failed to update order status");
+        toast.error("Failed to update order status");
       });
   };
 

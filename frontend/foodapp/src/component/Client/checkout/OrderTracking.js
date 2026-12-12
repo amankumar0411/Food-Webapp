@@ -1,8 +1,34 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import axiosInstance from '../../../api/axiosInstance';
 import OrderTrackingMobile from './OrderTrackingMobile';
 import OrderTrackingDesktop from './OrderTrackingDesktop';
+
+function normalizeOrderFromRows(rows, fallbackState) {
+  if (!Array.isArray(rows) || rows.length === 0) return fallbackState || null;
+  const latest = rows[0];
+  const latestTimePrefix = latest.paymentDate ? String(latest.paymentDate).substring(0, 16) : null;
+  const batchItems = latestTimePrefix
+    ? rows.filter((r) => String(r.paymentDate || '').substring(0, 16) === latestTimePrefix)
+    : [latest];
+
+  return {
+    orderId: `#ZYK-${latest.id || latest.ID || '883921'}`,
+    grandTotal: Number(latest.grandTotal ?? latest.grand_total ?? fallbackState?.grandTotal ?? 0),
+    resolvedAddress: latest.deliveryAddress || latest.delivery_address || fallbackState?.resolvedAddress || 'Delivery address not provided',
+    orderStatus: (latest.orderStatus || latest.order_status || 'PAID').toUpperCase(),
+    driverUname: latest.driverUname || latest.driver_uname || null,
+    paymentMethod: latest.paymentMethod || latest.payment_method || fallbackState?.paymentMethod || 'ONLINE',
+    instructions: latest.notes || fallbackState?.instructions || 'Standard contactless drop-off',
+    placedAt: latest.paymentDate ? new Date(latest.paymentDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : (fallbackState?.placedAt || 'Just now'),
+    items: batchItems.map((it) => ({
+      fid: it.fid,
+      fname: it.fname || it.FNAME || 'Artisanal Dish',
+      qty: Number(it.qty || it.QTY || 1),
+      price: Number(it.totalPrice ?? it.total_price ?? it.unitPrice ?? 0),
+    })),
+  };
+}
 
 function OrderTracking() {
   const location = useLocation();
@@ -18,29 +44,28 @@ function OrderTracking() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  const fetchLatestOrder = useCallback(() => {
+    if (!uname) return;
+    axiosInstance.get(`/order-dtls/user/${uname}`)
+      .then((res) => {
+        const normalized = normalizeOrderFromRows(res.data, location.state);
+        if (normalized) setOrderData(normalized);
+      })
+      .catch(() => {});
+  }, [uname, location.state]);
+
   useEffect(() => {
-    if (!orderData && uname) {
-      axiosInstance.get(`/order-dtls/user/${uname}`)
-        .then(res => {
-          if (Array.isArray(res.data) && res.data.length > 0) {
-            const latest = res.data[0];
-            setOrderData({
-              orderId: `#ZYK-${latest.id || latest.ID || latest.orderId || '883921'}`,
-              grandTotal: latest.grandTotal ?? latest.grand_total ?? 775,
-              resolvedAddress: latest.deliveryAddress || latest.delivery_address || "Penthouse 402, Casa Botanica, 12th Main Road, Indiranagar"
-            });
-          }
-        })
-        .catch(() => {});
-    }
-  }, [orderData, uname]);
+    fetchLatestOrder();
+    const interval = setInterval(fetchLatestOrder, 15000);
+    return () => clearInterval(interval);
+  }, [fetchLatestOrder]);
 
   return (
     <>
       {isMobile ? (
-        <OrderTrackingMobile orderData={orderData} navigate={navigate} />
+        <OrderTrackingMobile orderData={orderData} navigate={navigate} onRefresh={fetchLatestOrder} />
       ) : (
-        <OrderTrackingDesktop orderData={orderData} navigate={navigate} />
+        <OrderTrackingDesktop orderData={orderData} navigate={navigate} onRefresh={fetchLatestOrder} />
       )}
     </>
   );

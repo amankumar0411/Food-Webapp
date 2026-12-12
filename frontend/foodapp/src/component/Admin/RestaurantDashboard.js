@@ -4,135 +4,6 @@ import { useNavigate } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import toast from 'react-hot-toast';
 
-// Seed demo dishes if catalog is empty
-const INITIAL_DEMO_DISHES = [
-  {
-    fid: 'PIZ-PEP-01',
-    fname: 'Artisanal Pepperoni Sourdough Pizza',
-    category: 'Woodfired Pizza',
-    price: 399,
-    discountPrice: 499,
-    prepTime: 15,
-    portions: 42,
-    isVeg: false,
-    inStock: true,
-    soldCount: 28,
-    tags: 'Woodfired,Sourdough,Chef Signature',
-    imageUrl: 'https://images.unsplash.com/photo-1534308983496-4fabb1a015ee?w=500&auto=format&fit=crop&q=80'
-  },
-  {
-    fid: 'PIZ-PAN-04',
-    fname: 'Smoky BBQ Paneer Artisan Pizza',
-    category: 'Woodfired Pizza',
-    price: 349,
-    discountPrice: 420,
-    prepTime: 14,
-    portions: 30,
-    isVeg: true,
-    inStock: true,
-    soldCount: 19,
-    tags: 'Woodfired,BBQ,Artisan',
-    imageUrl: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&auto=format&fit=crop&q=80'
-  },
-  {
-    fid: 'DES-LAV-02',
-    fname: 'Belgian Dark Molten Lava Cake',
-    category: 'Desserts & Bakes',
-    price: 189,
-    discountPrice: null,
-    prepTime: 10,
-    portions: 3,
-    isVeg: true,
-    inStock: true,
-    soldCount: 32,
-    tags: 'Eggless,Warm Dispatch,Decadent',
-    imageUrl: 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?w=500&auto=format&fit=crop&q=80'
-  },
-  {
-    fid: 'BIR-SAF-09',
-    fname: 'Hyderabadi Saffron Chicken Biryani',
-    category: 'Biryanis & Mains',
-    price: 420,
-    discountPrice: null,
-    prepTime: 20,
-    portions: 0,
-    isVeg: false,
-    inStock: false,
-    soldCount: 41,
-    tags: 'Dum Cooked,Heritage Saffron',
-    imageUrl: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=500&auto=format&fit=crop&q=80'
-  },
-  {
-    fid: 'BAK-CRO-01',
-    fname: 'Classic French Butter Croissant',
-    category: 'Desserts & Bakes',
-    price: 145,
-    discountPrice: 175,
-    prepTime: 8,
-    portions: 18,
-    isVeg: true,
-    inStock: true,
-    soldCount: 14,
-    tags: 'All-Butter,Laminated,Flaky',
-    imageUrl: 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=500&auto=format&fit=crop&q=80'
-  }
-];
-
-// Initial realistic live incoming KOTs
-const INITIAL_DEMO_KOTS = [
-  {
-    id: 'ZK-9482',
-    tokenNumber: '#82',
-    patronName: 'Priya S.',
-    deliveryType: 'Guild Express',
-    address: 'Indiranagar 100ft Rd (1.2 km away)',
-    timeAgo: '2m Ago',
-    amount: 987.0,
-    paymentStatus: 'Pre-Paid Online',
-    pipelineStatus: 'incoming',
-    kitchenNote: 'Extra crispy base please, pack woodfired dipping sauces separately in sealed tubs.',
-    items: [
-      { name: 'Artisanal Pepperoni Pizza', qty: 2, price: 798, isVeg: false, details: 'Medium, Fermented Sourdough, +Extra Aged Parmesan, Charred Crust' },
-      { name: 'Belgian Dark Molten Lava Cake', qty: 1, price: 189, isVeg: true, details: 'Warm dispatch, dusted powdered cocoa' }
-    ]
-  },
-  {
-    id: 'ZK-9480',
-    tokenNumber: '#80',
-    patronName: 'Rahul M.',
-    deliveryType: 'Rider: Ankit K.',
-    address: 'Domlur Flyover Corner',
-    timeAgo: '4m Ago',
-    amount: 650.0,
-    paymentStatus: 'UPI Confirmed',
-    pipelineStatus: 'incoming',
-    kitchenNote: null,
-    items: [
-      { name: 'Hyderabadi Saffron Chicken Dum Biryani', qty: 1, price: 420, isVeg: false, details: 'Heritage spice mix, caramelized onions' },
-      { name: 'Garlic Butter Tandoori Naan', qty: 2, price: 160, isVeg: true, details: 'Charred clay oven blister' },
-      { name: 'Burani Mint Raita', qty: 1, price: 70, isVeg: true, details: 'Roasted garlic tempered curd' }
-    ]
-  },
-  {
-    id: 'ZK-9477',
-    tokenNumber: '#77',
-    patronName: 'Vikramaditya R.',
-    deliveryType: 'Guild Express',
-    address: 'Koramangala 4th Block',
-    timeAgo: '11m Ago',
-    amount: 1120.0,
-    paymentStatus: 'Pre-Paid Online',
-    pipelineStatus: 'in_prep',
-    prepRemainingSeconds: 272, // 04:32
-    kitchenNote: 'No onions in salad please.',
-    items: [
-      { name: 'Truffle Mushroom Risotto', qty: 1, price: 580, isVeg: true, details: 'Carnaroli rice, wild porcini' },
-      { name: 'Smoky BBQ Paneer Artisan Pizza', qty: 1, price: 349, isVeg: true, details: 'Charred crust, fresh basil' },
-      { name: 'Cold Pressed Hibiscus Brew', qty: 1, price: 191, isVeg: true, details: 'Light ice, zero refined sugar' }
-    ]
-  }
-];
-
 export default function RestaurantDashboard({ searchQuery: initialSearchQuery = "" }) {
   const navigate = useNavigate();
   const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
@@ -155,7 +26,7 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
   const [kotChimeArmed, setKotChimeArmed] = useState(true);
 
   // KOT Pipeline State
-  const [kots, setKots] = useState(INITIAL_DEMO_KOTS);
+  const [kots, setKots] = useState([]);
   const [activeTab, setActiveTab] = useState('incoming'); // 'incoming' | 'in_prep' | 'ready' | 'past'
 
   // Food Catalog State
@@ -211,11 +82,11 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
         }));
         setDishes(formatted);
       } else {
-        setDishes(INITIAL_DEMO_DISHES);
+        setDishes([]);
       }
     } catch (err) {
-      console.warn('Using local demo catalog as fallback:', err);
-      setDishes(INITIAL_DEMO_DISHES);
+      console.warn('Could not load catalog:', err);
+      setDishes([]);
     } finally {
       setLoadingDishes(false);
     }
@@ -224,56 +95,46 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
   const loadBackendOrders = useCallback(async () => {
     try {
       const res = await axiosInstance.get('/order-dtls/all');
-      if (Array.isArray(res.data) && res.data.length > 0) {
-        // Adapt real backend orders into live KOT format
-        const realKots = res.data.slice(0, 8).map((o, idx) => {
+      if (Array.isArray(res.data)) {
+        const realKots = res.data.slice(0, 50).map((o, idx) => {
           const status = (o.orderStatus || o.order_status || 'PAID').toUpperCase();
           let pipelineStatus = 'incoming';
           if (status === 'PREPARING') pipelineStatus = 'in_prep';
           else if (status === 'OUT_FOR_DELIVERY') pipelineStatus = 'ready';
           else if (status === 'DELIVERED' || status === 'CANCELLED') pipelineStatus = 'past';
 
-          const orderNum = o.id || o.ID || (9400 + idx);
+          const orderNum = o.id || o.ID || (idx + 1);
           const driver = o.driverUname || o.driver_uname;
 
           return {
             id: `ZK-${orderNum}`,
             backendId: o.id || o.ID || null,
             tokenNumber: `#${orderNum % 100}`,
-            patronName: o.uname || o.UNAME || 'Valued Patron',
-            deliveryType: driver ? `Rider: ${driver}` : 'Guild Express',
-            address: o.deliveryAddress || o.delivery_address || o.address || 'Central Delivery Hub',
-            timeAgo: 'Just now',
-            amount: Number(o.grandTotal ?? o.grand_total ?? o.totalPrice ?? o.total_price ?? 450),
-            paymentStatus: o.paymentStatus || o.payment_status || 'PAID Online',
-            pipelineStatus: pipelineStatus,
+            patronName: o.uname || o.UNAME || 'Customer',
+            deliveryType: driver ? `Rider: ${driver}` : 'Unassigned',
+            address: o.deliveryAddress || o.delivery_address || o.address || 'Address not provided',
+            timeAgo: o.paymentDate ? new Date(o.paymentDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recent',
+            amount: Number(o.grandTotal ?? o.grand_total ?? o.totalPrice ?? o.total_price ?? 0),
+            paymentStatus: o.paymentStatus || o.payment_status || 'PAID',
+            rawStatus: status,
+            pipelineStatus,
             prepRemainingSeconds: pipelineStatus === 'in_prep' ? 15 * 60 : undefined,
-            kitchenNote: o.notes || 'Carefully packaged in compostable container',
+            kitchenNote: o.notes || null,
             items: [
               {
-                name: o.fname || o.FNAME || 'Artisanal Selection',
+                name: o.fname || o.FNAME || 'Dish',
                 qty: o.qty || o.QTY || 1,
-                price: Number(o.totalPrice ?? o.total_price ?? 450),
+                price: Number(o.totalPrice ?? o.total_price ?? 0),
                 isVeg: true,
-                details: 'Standard guild craft'
+                details: o.couponCode ? `Coupon: ${o.couponCode}` : 'Standard preparation'
               }
             ]
           };
         });
-        // Merge real orders with our sample urgent cards so the kitchen is always lively
-        setKots(prev => {
-          const combined = [...prev.filter(k => k.id.startsWith('ZK-948')), ...realKots];
-          // Remove duplicates
-          const seen = new Set();
-          return combined.filter(k => {
-            if (seen.has(k.id)) return false;
-            seen.add(k.id);
-            return true;
-          });
-        });
+        setKots(realKots);
       }
     } catch (err) {
-      console.warn('Using local KOT queue:', err);
+      console.warn('Could not load backend orders:', err);
     }
   }, []);
 
@@ -574,16 +435,31 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
     });
   }, [dishes, dishSearch, dietaryFilter, categoryFilter]);
 
-  // Current pipeline counts
+  // Current pipeline counts & live metrics
   const incomingCount = kots.filter(k => k.pipelineStatus === 'incoming').length;
   const inPrepCount = kots.filter(k => k.pipelineStatus === 'in_prep').length;
   const readyCount = kots.filter(k => k.pipelineStatus === 'ready').length;
+  const cancelledCount = kots.filter(k => k.rawStatus === 'CANCELLED').length;
+  const activeOrders = kots.filter(k => k.rawStatus !== 'CANCELLED');
+  const grossSales = activeOrders.reduce((sum, k) => sum + (Number(k.amount) || 0), 0);
+  const netPayout = grossSales * 0.88;
+  const rejectionRate = kots.length > 0 ? ((cancelledCount / kots.length) * 100).toFixed(1) : '0.0';
+  const avgPrepMins = dishes.length > 0
+    ? (dishes.reduce((sum, d) => sum + (Number(d.prepTime) || 15), 0) / dishes.length).toFixed(1)
+    : '15.0';
 
   const currentTabKots = useMemo(() => {
     return kots.filter(k => k.pipelineStatus === activeTab);
   }, [kots, activeTab]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      if (localStorage.getItem('token')) {
+        await axiosInstance.post('/register/logout');
+      }
+    } catch {
+      // Clear local session regardless
+    }
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     localStorage.removeItem('role');
@@ -737,13 +613,13 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
               <span className="material-symbols-outlined text-base text-[#8E9982]">trending_up</span>
             </div>
             <div className="my-2">
-              <div className="text-2xl lg:text-3xl font-bold tracking-tight text-[#191816]" style={{ fontFamily: '"Space Grotesk", sans-serif' }}>₹48,650</div>
-              <p className="font-mono text-[11px] text-[#8E9982] font-medium mt-1 flex items-center gap-1">
-                <span className="material-symbols-outlined text-xs">arrow_upward</span> +14.2% vs yday
+              <div className="text-2xl lg:text-3xl font-bold tracking-tight text-[#191816]" style={{ fontFamily: '"Space Grotesk", sans-serif' }}>₹{Math.round(grossSales).toLocaleString('en-IN')}</div>
+              <p className="font-mono text-[11px] text-[#8E9982] font-medium mt-1">
+                {activeOrders.length} active/paid order{activeOrders.length === 1 ? '' : 's'}
               </p>
             </div>
             <div className="w-full bg-[#faf3e8] h-1.5 rounded-full overflow-hidden">
-              <div className="bg-[#c20019] h-full rounded-full" style={{ width: '78%' }}></div>
+              <div className="bg-[#c20019] h-full rounded-full" style={{ width: `${Math.min(100, activeOrders.length * 15)}%` }}></div>
             </div>
           </div>
 
@@ -769,12 +645,12 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
           {/* Metric 3: Rejections */}
           <div className="bg-[#ffffff] p-4 rounded-xl shadow-sm hover:shadow transition-shadow flex flex-col justify-between border border-[#eee7dc]">
             <div className="flex items-center justify-between text-[#5d3f3d]">
-              <span className="font-mono text-xs uppercase tracking-wider">Order Rejections</span>
+              <span className="font-mono text-xs uppercase tracking-wider">Cancellation Rate</span>
               <span className="material-symbols-outlined text-base text-[#8E9982]">verified_user</span>
             </div>
             <div className="my-2">
-              <div className="text-2xl lg:text-3xl font-bold tracking-tight text-[#191816]" style={{ fontFamily: '"Space Grotesk", sans-serif' }}>0.8%</div>
-              <p className="font-mono text-[11px] text-[#8E9982] mt-1">Target &lt;2.0% • Stellar</p>
+              <div className="text-2xl lg:text-3xl font-bold tracking-tight text-[#191816]" style={{ fontFamily: '"Space Grotesk", sans-serif' }}>{rejectionRate}%</div>
+              <p className="font-mono text-[11px] text-[#8E9982] mt-1">{cancelledCount} cancelled of {kots.length}</p>
             </div>
             <div className="w-full bg-[#faf3e8] h-1.5 rounded-full overflow-hidden">
               <div className="bg-[#8E9982] h-full rounded-full" style={{ width: '25%' }}></div>
@@ -784,14 +660,14 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
           {/* Metric 4: Prep Time */}
           <div className="bg-[#ffffff] p-4 rounded-xl shadow-sm hover:shadow transition-shadow flex flex-col justify-between border border-[#eee7dc]">
             <div className="flex items-center justify-between text-[#5d3f3d]">
-              <span className="font-mono text-xs uppercase tracking-wider">Avg Prep Time</span>
+              <span className="font-mono text-xs uppercase tracking-wider">Menu Avg Prep</span>
               <span className="material-symbols-outlined text-base text-[#5d3f3d]">timer</span>
             </div>
             <div className="my-2">
               <div className="text-2xl lg:text-3xl font-bold tracking-tight text-[#191816]" style={{ fontFamily: '"Space Grotesk", sans-serif' }}>
-                14.2 <span className="text-sm font-normal text-[#5d3f3d]">min</span>
+                {avgPrepMins} <span className="text-sm font-normal text-[#5d3f3d]">min</span>
               </div>
-              <p className="font-mono text-[11px] text-[#8E9982] mt-1">Target: 18.0 min (3.8m cushion)</p>
+              <p className="font-mono text-[11px] text-[#8E9982] mt-1">Across {dishes.length} catalog dish{dishes.length === 1 ? '' : 'es'}</p>
             </div>
             <div className="w-full bg-[#faf3e8] h-1.5 rounded-full overflow-hidden">
               <div className="bg-[#8E9982] h-full rounded-full" style={{ width: '65%' }}></div>
@@ -1579,43 +1455,35 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
 
               {/* Big Amount Card */}
               <div className="bg-[#faf3e8] p-4 rounded-xl text-[#191816] border border-[#eee7dc]">
-                <span className="font-mono text-[11px] uppercase tracking-wider text-[#916f6b] block">Escrow Cleared Net Payout</span>
+                <span className="font-mono text-[11px] uppercase tracking-wider text-[#916f6b] block">Estimated Net Payout (88%)</span>
                 <div className="text-3xl font-bold tracking-tight text-[#950010] mt-1" style={{ fontFamily: '"Space Grotesk", sans-serif' }}>
-                  ₹1,42,850.00
+                  ₹{netPayout.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
                 <p className="font-mono text-xs text-[#5d3f3d] mt-1 flex items-center gap-1">
-                  <span className="material-symbols-outlined text-xs text-[#8E9982]">schedule</span> Scheduled: Tuesday, 10:00 AM IST
+                  <span className="material-symbols-outlined text-xs text-[#8E9982]">schedule</span> Based on {activeOrders.length} active/completed orders
                 </p>
               </div>
 
-              {/* Bank Verification Detail */}
               <div className="space-y-2 font-mono text-xs">
                 <div className="flex items-center justify-between py-1 border-b border-[#eee7dc]/60">
-                  <span className="text-[#5d3f3d]">Designated Bank:</span>
-                  <span className="font-semibold text-[#191816] flex items-center gap-1">
-                    <span className="material-symbols-outlined text-sm text-[#8E9982]">account_balance</span>
-                    HDFC Bank •••• 4092
-                  </span>
+                  <span className="text-[#5d3f3d]">Gross Order Volume:</span>
+                  <span className="font-semibold text-[#191816]">₹{grossSales.toLocaleString('en-IN')}</span>
                 </div>
                 <div className="flex items-center justify-between py-1 border-b border-[#eee7dc]/60">
-                  <span className="text-[#5d3f3d]">Account Status:</span>
-                  <span className="text-[#3f4b35] font-semibold uppercase">Verified Direct Depository</span>
-                </div>
-                <div className="flex items-center justify-between py-1 border-b border-[#eee7dc]/60">
-                  <span className="text-[#5d3f3d]">Guild Commission:</span>
-                  <span className="text-[#191816] font-semibold">Flat 12.0% (Net of GST)</span>
+                  <span className="text-[#5d3f3d]">Platform Commission:</span>
+                  <span className="text-[#191816] font-semibold">12.0% (₹{(grossSales * 0.12).toFixed(2)})</span>
                 </div>
                 <div className="flex items-center justify-between py-1">
-                  <span className="text-[#5d3f3d]">TDS / TCS Remittance:</span>
-                  <span className="text-[#191816]">₹1,428.50 (Filed with ITD)</span>
+                  <span className="text-[#5d3f3d]">Settlement Account:</span>
+                  <span className="text-[#3f4b35] font-semibold">{currentUser}</span>
                 </div>
               </div>
 
               <button
-                onClick={() => toast.success('Downloaded GST & Settlement Statement (PDF)')}
-                className="block w-full py-2.5 bg-[#faf3e8] hover:bg-[#eee7dc] text-[#191816] text-center rounded-lg font-mono text-xs uppercase tracking-wider font-bold transition-colors"
+                onClick={() => window.print()}
+                className="block w-full py-2.5 bg-[#faf3e8] hover:bg-[#eee7dc] text-[#191816] text-center rounded-lg font-mono text-xs uppercase tracking-wider font-bold transition-colors cursor-pointer"
               >
-                View Detailed GST & Settlement Breakdown →
+                Print Settlement Summary →
               </button>
             </div>
 
@@ -1623,17 +1491,16 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
             <div className="bg-[#191816] text-[#fff8ef] p-5 rounded-xl shadow-sm space-y-3">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-[#c20019]">support_agent</span>
-                <span className="font-mono text-xs uppercase tracking-widest text-[#ffdbd1]">Guild Kitchen SOS Desk</span>
+                <span className="font-mono text-xs uppercase tracking-widest text-[#ffdbd1]">Partner Support Desk</span>
               </div>
-              <div className="text-xl font-bold tracking-tight font-mono text-white">1800-ZAYKA-PARTNER</div>
               <p className="text-xs text-[#eee7dc] leading-relaxed">
-                Dedicated direct dispatch line for {restaurantName} Head Chef. Guaranteed instant response time &lt;30s for address and rider escalations.
+                Manage full coupon promotions or escalated orders directly from the Merchant Admin tools.
               </p>
               <button
-                onClick={() => toast.success('Emergency SOS pinged. Dispatch operator calling back in 30 seconds.')}
-                className="w-full mt-2 py-2 bg-[#c20019] hover:bg-[#950010] text-white rounded-lg font-mono text-xs uppercase font-bold tracking-wider transition-colors"
+                onClick={() => navigate('/adminorderdtls')}
+                className="w-full mt-2 py-2 bg-[#c20019] hover:bg-[#950010] text-white rounded-lg font-mono text-xs uppercase font-bold tracking-wider transition-colors cursor-pointer"
               >
-                Request Priority Call Back
+                Open Full Order Ledger
               </button>
             </div>
 
@@ -1642,16 +1509,16 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
               <div className="flex items-center justify-between text-[#191816] font-bold">
                 <span className="flex items-center gap-1.5">
                   <span className="material-symbols-outlined text-base text-[#8E9982]">print</span>
-                  Kitchen Printer Line
+                  Kitchen KOT Print
                 </span>
-                <span className="text-[#3f4b35]">ONLINE (OK)</span>
+                <span className="text-[#3f4b35]">BROWSER PRINT</span>
               </div>
-              <p className="text-[#5d3f3d]">Epson TM-T88VI Thermal POS connected on 192.168.1.144</p>
+              <p className="text-[#5d3f3d]">Print active kitchen tickets using your connected browser or thermal printer.</p>
               <button
-                onClick={() => toast.success('Test ticket printed successfully!')}
-                className="w-full py-1.5 bg-[#faf3e8] hover:bg-[#eee7dc] rounded text-[#191816] font-bold uppercase transition-colors"
+                onClick={() => window.print()}
+                className="w-full py-1.5 bg-[#faf3e8] hover:bg-[#eee7dc] rounded text-[#191816] font-bold uppercase transition-colors cursor-pointer"
               >
-                Test Thermal Print Feed
+                Print Current Screen
               </button>
             </div>
           </div>
@@ -1694,7 +1561,7 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
             <button
               onClick={() => {
                 setMobileNavTab('earnings');
-                toast('Escrow Payout: ₹1,42,850.00 scheduled for Tuesday 10:00 AM IST');
+                toast(`Net Payout Estimate: ₹${netPayout.toFixed(2)} across ${activeOrders.length} orders`);
               }}
               className={`flex flex-col items-center justify-center flex-1 h-12 transition-colors ${
                 mobileNavTab === 'earnings' ? 'text-[#c20019] font-bold' : 'text-[#5d3f3d]'

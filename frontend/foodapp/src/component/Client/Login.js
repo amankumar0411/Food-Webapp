@@ -15,6 +15,12 @@ function Login({ syncAuth }) {
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState("");
   const [resendCountdown, setResendCountdown] = useState(28);
+  const [showForgotModal, setShowForgotModal] = useState(false);
+  const [resetIdentifier, setResetIdentifier] = useState('');
+  const [resetStep, setResetStep] = useState('request'); // 'request' | 'verify'
+  const [resetOtp, setResetOtp] = useState('');
+  const [resetNewPass, setResetNewPass] = useState('');
+  const [resetBusy, setResetBusy] = useState(false);
 
   // Responsive Breakpoint check matching Home.js (1024px)
   const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
@@ -154,6 +160,51 @@ function Login({ syncAuth }) {
       });
   };
 
+  const handleRequestPasswordReset = async (e) => {
+    e.preventDefault();
+    if (!resetIdentifier.trim()) {
+      toast.error('Enter your username, email, or phone number');
+      return;
+    }
+    setResetBusy(true);
+    try {
+      const res = await axiosInstance.post('/register/forgot-password/request', { identifier: resetIdentifier.trim() });
+      const demo = res.data?.demoOtp;
+      if (demo) setResetOtp(demo);
+      toast.success(demo ? `Reset code generated (Dev: ${demo})` : (res.data?.message || 'Reset code dispatched'));
+      setResetStep('verify');
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Could not request password reset');
+    } finally {
+      setResetBusy(false);
+    }
+  };
+
+  const handleCompletePasswordReset = async (e) => {
+    e.preventDefault();
+    if (resetNewPass.length < 6) {
+      toast.error('New password must be at least 6 characters');
+      return;
+    }
+    setResetBusy(true);
+    try {
+      const res = await axiosInstance.post('/register/forgot-password/reset', {
+        identifier: resetIdentifier.trim(),
+        otpCode: resetOtp.trim(),
+        newPassword: resetNewPass,
+      });
+      toast.success(res.data?.message || 'Password updated! Please sign in.');
+      setShowForgotModal(false);
+      setResetStep('request');
+      setResetOtp('');
+      setResetNewPass('');
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Invalid or expired reset code');
+    } finally {
+      setResetBusy(false);
+    }
+  };
+
   const sharedProps = {
     creds,
     setCreds,
@@ -167,6 +218,10 @@ function Login({ syncAuth }) {
     handleVerifyOtp,
     resendCountdown,
     handleResendOtp,
+    onOpenForgotPassword: () => {
+      setResetStep('request');
+      setShowForgotModal(true);
+    },
     navigate
   };
 
@@ -176,6 +231,90 @@ function Login({ syncAuth }) {
         <LoginMobile {...sharedProps} />
       ) : (
         <LoginDesktop {...sharedProps} />
+      )}
+
+      {showForgotModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowForgotModal(false)}
+        >
+          <div
+            className="bg-white rounded-3xl border border-[#eee4d6] w-full max-w-md p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-stone-900">Reset Password</h3>
+              <button
+                type="button"
+                onClick={() => setShowForgotModal(false)}
+                className="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-stone-600 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            {resetStep === 'request' ? (
+              <form onSubmit={handleRequestPasswordReset} className="space-y-4">
+                <p className="text-xs text-stone-600">
+                  Enter your username, registered email, or phone number to receive a 6-digit password reset code.
+                </p>
+                <input
+                  type="text"
+                  required
+                  value={resetIdentifier}
+                  onChange={(e) => setResetIdentifier(e.target.value)}
+                  placeholder="Username, email, or 10-digit phone"
+                  className="w-full bg-[#F6EFE2] px-4 py-3 rounded-xl border border-[#E7DDCE] text-sm text-stone-900 outline-none focus:border-stone-800"
+                />
+                <button
+                  type="submit"
+                  disabled={resetBusy}
+                  className="w-full py-3 rounded-xl bg-[#181615] hover:bg-black text-white text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                >
+                  {resetBusy ? 'Sending...' : 'Send Reset Code'}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleCompletePasswordReset} className="space-y-3">
+                <p className="text-xs text-stone-600">
+                  Enter the 6-digit reset code for <strong>{resetIdentifier}</strong> and choose a new password.
+                </p>
+                <input
+                  type="text"
+                  required
+                  value={resetOtp}
+                  onChange={(e) => setResetOtp(e.target.value)}
+                  placeholder="6-digit reset code"
+                  className="w-full bg-[#F6EFE2] px-4 py-2.5 rounded-xl border border-[#E7DDCE] text-sm text-stone-900 outline-none focus:border-stone-800 font-mono"
+                />
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={resetNewPass}
+                  onChange={(e) => setResetNewPass(e.target.value)}
+                  placeholder="New password (min 6 chars)"
+                  className="w-full bg-[#F6EFE2] px-4 py-2.5 rounded-xl border border-[#E7DDCE] text-sm text-stone-900 outline-none focus:border-stone-800"
+                />
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setResetStep('request')}
+                    className="px-4 py-2.5 rounded-xl border border-[#E7DDCE] text-xs font-bold text-stone-700 cursor-pointer"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={resetBusy}
+                    className="flex-1 py-2.5 rounded-xl bg-[#B82025] hover:bg-[#98151A] text-white text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                  >
+                    {resetBusy ? 'Updating...' : 'Update Password'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
       )}
     </>
   );

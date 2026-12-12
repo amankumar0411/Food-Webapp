@@ -35,7 +35,17 @@ function Home() {
   const [desktopTab, setDesktopTab] = useState("food"); // Desktop tab: 'food' | 'quick'
   const [isVegOnly, setIsVegOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [favorites, setFavorites] = useState({});
+  const [activeFilter, setActiveFilter] = useState("");
+  const [restaurants, setRestaurants] = useState([]);
+  const [dishes, setDishes] = useState([]);
+  const [activeCoupons, setActiveCoupons] = useState([]);
+  const [favorites, setFavorites] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('zayka_favorites') || '{}');
+    } catch {
+      return {};
+    }
+  });
 
   // Real cart contents (only for signed-in users) — drives the floating cart bar and header badge
   const [cartItems, setCartItems] = useState([]);
@@ -85,17 +95,39 @@ function Home() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Listen to tab query parameter (?tab=quick)
+  // Fetch dynamic restaurants, catalog dishes, and active promo coupons
+  useEffect(() => {
+    axiosInstance.get('/api/restaurants')
+      .then((res) => setRestaurants(Array.isArray(res.data) ? res.data : []))
+      .catch(() => {});
+    axiosInstance.get('/food/fetch')
+      .then((res) => setDishes(Array.isArray(res.data) ? res.data : []))
+      .catch(() => {});
+    axiosInstance.get('/coupons/active')
+      .then((res) => setActiveCoupons(Array.isArray(res.data) ? res.data : []))
+      .catch(() => {});
+  }, []);
+
+  // Listen to tab & filter query parameters (?tab=quick, ?filter=eatright|offers)
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     if (params.get('tab') === 'quick') {
       setActiveTab('quick');
       setDesktopTab('quick');
     }
+    setActiveFilter((params.get('filter') || '').toLowerCase());
   }, [location.search]);
 
   const toggleFavorite = (id) => {
-    setFavorites(prev => ({ ...prev, [id]: !prev[id] }));
+    setFavorites(prev => {
+      const updated = { ...prev, [id]: !prev[id] };
+      try {
+        localStorage.setItem('zayka_favorites', JSON.stringify(updated));
+      } catch {
+        // Ignore storage errors
+      }
+      return updated;
+    });
   };
 
   const handleSearchSubmit = (e) => {
@@ -515,199 +547,85 @@ function Home() {
                     </div>
                   </div>
 
-                  {/* Horizontal Restaurant Cards Carousel */}
+                  {/* Horizontal Restaurant Cards Carousel (Dynamic from /api/restaurants) */}
                   <div className="flex items-start gap-space-md overflow-x-auto px-margin pt-1 pb-4 no-scrollbar">
-                    {/* Card 1: Toscano Artisan Pizzeria */}
-                    <div 
-                      className="shrink-0 w-64 bg-surface-container-lowest rounded-2xl border border-surface-dim/60 shadow-[0_4px_16px_rgba(30,27,21,0.05)] overflow-hidden flex flex-col group cursor-pointer"
-                      onClick={() => navigate('/restaurant/toscano/menu')}
-                    >
-                      <div className="relative w-full h-36 overflow-hidden">
-                        <img alt="Pepperoni artisan pizza" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src="https://images.unsplash.com/photo-1604382355076-af4b0eb60143?auto=format&fit=crop&w=600&q=80" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-charcoal-ink/75 via-transparent to-transparent"></div>
-                        <button aria-label="Add to favorites" className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-surface-bright/80 backdrop-blur-md flex items-center justify-center text-on-surface hover:text-primary transition-colors cursor-pointer" onClick={(e) => { e.stopPropagation(); toggleFavorite('toscano'); }} type="button">
-                          <span className={`material-symbols-outlined text-[18px] ${favorites['toscano'] ? 'text-primary' : ''}`} style={{ fontVariationSettings: favorites['toscano'] ? "'FILL' 1" : "'FILL' 0" }}>favorite</span>
-                        </button>
-                        <div className="absolute bottom-2.5 left-2.5 bg-secondary text-surface-bright px-2.5 py-0.5 rounded-full shadow-sm flex items-center gap-1 border border-surface-bright/20">
-                          <span className="material-symbols-outlined text-[12px]">local_offer</span>
-                          <span className="font-label-sm text-[9px] uppercase tracking-wider font-bold">70% OFF UPTO ₹120</span>
-                        </div>
-                      </div>
-                      <div className="p-3 flex flex-col gap-1.5 flex-1 justify-between">
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <h4 className="font-headline-sm text-[15px] font-semibold text-on-surface truncate flex-1 group-hover:text-primary transition-colors">Toscano Artisan Pizzeria</h4>
-                            <div className="flex items-center gap-1 bg-tertiary text-on-tertiary px-1.5 py-0.5 rounded-md shrink-0">
-                              <span className="font-label-sm text-[11px] font-bold">4.6</span>
-                              <span className="material-symbols-outlined text-[11px]" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1.5 font-body-sm text-[12px] text-on-surface-variant">
-                            <span className="flex items-center gap-0.5 font-medium text-on-surface">
-                              <span className="material-symbols-outlined text-[14px] text-raw-ochre">schedule</span>
-                              25-30 mins
-                            </span>
-                            <span>•</span>
-                            <span className="truncate">Pizzas, Italian, Desserts</span>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate('/restaurant/toscano/menu');
-                          }}
-                          className="w-full mt-1 py-1.5 bg-primary hover:bg-primary-container text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow-sm flex items-center justify-center gap-1 cursor-pointer"
+                    {(restaurants.length > 0 ? restaurants : [
+                      { id: 'toscano', name: 'Toscano Artisan Pizzeria', rating: 4.6, deliveryTime: '25-30 mins', cuisines: 'Pizzas, Italian, Desserts', discountBadge: '70% OFF UPTO ₹120', imageUrl: 'https://images.unsplash.com/photo-1604382355076-af4b0eb60143?auto=format&fit=crop&w=600&q=80' },
+                      { id: 'meghana', name: 'Meghana Foods', rating: 4.8, deliveryTime: '20-25 mins', cuisines: 'Biryani, Andhra, Spicy', discountBadge: 'FLAT 50% OFF', imageUrl: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=600&q=80' },
+                      { id: 'truffles', name: 'Truffles Gourmet Bistro', rating: 4.5, deliveryTime: '30 mins', cuisines: 'Burgers, Fast Food, Shakes', discountBadge: 'FLAT ₹150 OFF', imageUrl: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80' },
+                      { id: 'chocolateroom', name: 'The Chocolate Room', rating: 4.7, deliveryTime: '20 mins', cuisines: 'Bakery, Desserts, Shakes', discountBadge: 'BUY 1 GET 1', imageUrl: 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=600&q=80' },
+                    ])
+                      .filter((rest) => {
+                        if (!isVegOnly || dishes.length === 0) return true;
+                        return dishes.some((d) => (d.restaurantId || '').toLowerCase() === (rest.id || '').toLowerCase() && d.isVeg !== false && d.inStock !== false);
+                      })
+                      .map((rest) => (
+                        <div
+                          key={rest.id}
+                          className="shrink-0 w-64 bg-surface-container-lowest rounded-2xl border border-surface-dim/60 shadow-[0_4px_16px_rgba(30,27,21,0.05)] overflow-hidden flex flex-col group cursor-pointer"
+                          onClick={() => navigate(`/restaurant/${encodeURIComponent(rest.id)}/menu`)}
                         >
-                          <span>View Menu</span>
-                          <span className="material-symbols-outlined text-sm">arrow_forward</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Card 2: Meghana Foods */}
-                    <div 
-                      className="shrink-0 w-64 bg-surface-container-lowest rounded-2xl border border-surface-dim/60 shadow-[0_4px_16px_rgba(30,27,21,0.05)] overflow-hidden flex flex-col group cursor-pointer"
-                      onClick={() => navigate('/restaurant/meghana/menu')}
-                    >
-                      <div className="relative w-full h-36 overflow-hidden">
-                        <img alt="Spicy Dum Biryani" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src="https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=600&q=80" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-charcoal-ink/75 via-transparent to-transparent"></div>
-                        <button aria-label="Add to favorites" className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-surface-bright/80 backdrop-blur-md flex items-center justify-center text-on-surface hover:text-primary transition-colors cursor-pointer" onClick={(e) => { e.stopPropagation(); toggleFavorite('meghana'); }} type="button">
-                          <span className={`material-symbols-outlined text-[18px] ${favorites['meghana'] ? 'text-primary' : ''}`} style={{ fontVariationSettings: favorites['meghana'] ? "'FILL' 1" : "'FILL' 0" }}>favorite</span>
-                        </button>
-                        <div className="absolute bottom-2.5 left-2.5 bg-secondary text-surface-bright px-2.5 py-0.5 rounded-full shadow-sm flex items-center gap-1 border border-surface-bright/20">
-                          <span className="material-symbols-outlined text-[12px]">percent</span>
-                          <span className="font-label-sm text-[9px] uppercase tracking-wider font-bold">50% OFF</span>
-                        </div>
-                      </div>
-                      <div className="p-3 flex flex-col gap-1.5 flex-1 justify-between">
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <h4 className="font-headline-sm text-[15px] font-semibold text-on-surface truncate flex-1 group-hover:text-primary transition-colors">Meghana Foods</h4>
-                            <div className="flex items-center gap-1 bg-tertiary text-on-tertiary px-1.5 py-0.5 rounded-md shrink-0">
-                              <span className="font-label-sm text-[11px] font-bold">4.8</span>
-                              <span className="material-symbols-outlined text-[11px]" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
+                          <div className="relative w-full h-36 overflow-hidden">
+                            <img
+                              alt={rest.name}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                              src={rest.imageUrl || 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=600&q=80'}
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-charcoal-ink/75 via-transparent to-transparent"></div>
+                            <button
+                              aria-label="Add to favorites"
+                              className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-surface-bright/80 backdrop-blur-md flex items-center justify-center text-on-surface hover:text-primary transition-colors cursor-pointer"
+                              onClick={(e) => { e.stopPropagation(); toggleFavorite(rest.id); }}
+                              type="button"
+                            >
+                              <span
+                                className={`material-symbols-outlined text-[18px] ${favorites[rest.id] ? 'text-primary' : ''}`}
+                                style={{ fontVariationSettings: favorites[rest.id] ? "'FILL' 1" : "'FILL' 0" }}
+                              >
+                                favorite
+                              </span>
+                            </button>
+                            {rest.discountBadge && (
+                              <div className="absolute bottom-2.5 left-2.5 bg-secondary text-surface-bright px-2.5 py-0.5 rounded-full shadow-sm flex items-center gap-1 border border-surface-bright/20">
+                                <span className="material-symbols-outlined text-[12px]">local_offer</span>
+                                <span className="font-label-sm text-[9px] uppercase tracking-wider font-bold">{rest.discountBadge}</span>
+                              </div>
+                            )}
+                          </div>
+                          <div className="p-3 flex flex-col gap-1.5 flex-1 justify-between">
+                            <div className="space-y-1">
+                              <div className="flex items-center justify-between">
+                                <h4 className="font-headline-sm text-[15px] font-semibold text-on-surface truncate flex-1 group-hover:text-primary transition-colors">
+                                  {rest.name}
+                                </h4>
+                                <div className="flex items-center gap-1 bg-tertiary text-on-tertiary px-1.5 py-0.5 rounded-md shrink-0">
+                                  <span className="font-label-sm text-[11px] font-bold">{rest.rating || 4.6}</span>
+                                  <span className="material-symbols-outlined text-[11px]" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5 font-body-sm text-[12px] text-on-surface-variant">
+                                <span className="flex items-center gap-0.5 font-medium text-on-surface">
+                                  <span className="material-symbols-outlined text-[14px] text-raw-ochre">schedule</span>
+                                  {rest.deliveryTime || '25-30 mins'}
+                                </span>
+                                <span>•</span>
+                                <span className="truncate">{rest.cuisines || 'Artisanal Cuisine'}</span>
+                              </div>
                             </div>
-                          </div>
-                          <div className="flex items-center gap-1.5 font-body-sm text-[12px] text-on-surface-variant">
-                            <span className="flex items-center gap-0.5 font-medium text-on-surface">
-                              <span className="material-symbols-outlined text-[14px] text-raw-ochre">schedule</span>
-                              20-25 mins
-                            </span>
-                            <span>•</span>
-                            <span className="truncate">Biryani, Andhra, Spicy</span>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate('/restaurant/meghana/menu');
-                          }}
-                          className="w-full mt-1 py-1.5 bg-primary hover:bg-primary-container text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow-sm flex items-center justify-center gap-1 cursor-pointer"
-                        >
-                          <span>View Menu</span>
-                          <span className="material-symbols-outlined text-sm">arrow_forward</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Card 3: Truffles */}
-                    <div 
-                      className="shrink-0 w-64 bg-surface-container-lowest rounded-2xl border border-surface-dim/60 shadow-[0_4px_16px_rgba(30,27,21,0.05)] overflow-hidden flex flex-col group cursor-pointer"
-                      onClick={() => navigate('/restaurant/truffles/menu')}
-                    >
-                      <div className="relative w-full h-36 overflow-hidden">
-                        <img alt="Smash burger with french fries" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-charcoal-ink/75 via-transparent to-transparent"></div>
-                        <button aria-label="Add to favorites" className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-surface-bright/80 backdrop-blur-md flex items-center justify-center text-on-surface hover:text-primary transition-colors cursor-pointer" onClick={(e) => { e.stopPropagation(); toggleFavorite('truffles'); }} type="button">
-                          <span className={`material-symbols-outlined text-[18px] ${favorites['truffles'] ? 'text-primary' : ''}`} style={{ fontVariationSettings: favorites['truffles'] ? "'FILL' 1" : "'FILL' 0" }}>favorite</span>
-                        </button>
-                        <div className="absolute bottom-2.5 left-2.5 bg-secondary text-surface-bright px-2.5 py-0.5 rounded-full shadow-sm flex items-center gap-1 border border-surface-bright/20">
-                          <span className="material-symbols-outlined text-[12px]">currency_rupee</span>
-                          <span className="font-label-sm text-[9px] uppercase tracking-wider font-bold">FLAT ₹150 OFF</span>
-                        </div>
-                      </div>
-                      <div className="p-3 flex flex-col gap-1.5 flex-1 justify-between">
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <h4 className="font-headline-sm text-[15px] font-semibold text-on-surface truncate flex-1 group-hover:text-primary transition-colors">Truffles Gourmet Bistro</h4>
-                            <div className="flex items-center gap-1 bg-tertiary text-on-tertiary px-1.5 py-0.5 rounded-md shrink-0">
-                              <span className="font-label-sm text-[11px] font-bold">4.5</span>
-                              <span className="material-symbols-outlined text-[11px]" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1.5 font-body-sm text-[12px] text-on-surface-variant">
-                            <span className="flex items-center gap-0.5 font-medium text-on-surface">
-                              <span className="material-symbols-outlined text-[14px] text-raw-ochre">schedule</span>
-                              30 mins
-                            </span>
-                            <span>•</span>
-                            <span className="truncate">Burgers, Fast Food, Shakes</span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigate(`/restaurant/${encodeURIComponent(rest.id)}/menu`);
+                              }}
+                              className="w-full mt-1 py-1.5 bg-primary hover:bg-primary-container text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow-sm flex items-center justify-center gap-1 cursor-pointer"
+                            >
+                              <span>View Menu</span>
+                              <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                            </button>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate('/restaurant/truffles/menu');
-                          }}
-                          className="w-full mt-1 py-1.5 bg-primary hover:bg-primary-container text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow-sm flex items-center justify-center gap-1 cursor-pointer"
-                        >
-                          <span>View Menu</span>
-                          <span className="material-symbols-outlined text-sm">arrow_forward</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Card 4: The Chocolate Room */}
-                    <div 
-                      className="shrink-0 w-64 bg-surface-container-lowest rounded-2xl border border-surface-dim/60 shadow-[0_4px_16px_rgba(30,27,21,0.05)] overflow-hidden flex flex-col group cursor-pointer"
-                      onClick={() => navigate('/restaurant/chocolateroom/menu')}
-                    >
-                      <div className="relative w-full h-36 overflow-hidden">
-                        <img alt="Warm chocolate lava cake" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src="https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=600&q=80" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-charcoal-ink/75 via-transparent to-transparent"></div>
-                        <button aria-label="Add to favorites" className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-surface-bright/80 backdrop-blur-md flex items-center justify-center text-on-surface hover:text-primary transition-colors cursor-pointer" onClick={(e) => { e.stopPropagation(); toggleFavorite('chocolateroom'); }} type="button">
-                          <span className={`material-symbols-outlined text-[18px] ${favorites['chocolateroom'] ? 'text-primary' : ''}`} style={{ fontVariationSettings: favorites['chocolateroom'] ? "'FILL' 1" : "'FILL' 0" }}>favorite</span>
-                        </button>
-                        <div className="absolute bottom-2.5 left-2.5 bg-secondary text-surface-bright px-2.5 py-0.5 rounded-full shadow-sm flex items-center gap-1 border border-surface-bright/20">
-                          <span className="material-symbols-outlined text-[12px]">redeem</span>
-                          <span className="font-label-sm text-[9px] uppercase tracking-wider font-bold">BUY 1 GET 1</span>
-                        </div>
-                      </div>
-                      <div className="p-3 flex flex-col gap-1.5 flex-1 justify-between">
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <h4 className="font-headline-sm text-[15px] font-semibold text-on-surface truncate flex-1 group-hover:text-primary transition-colors">The Chocolate Room</h4>
-                            <div className="flex items-center gap-1 bg-tertiary text-on-tertiary px-1.5 py-0.5 rounded-md shrink-0">
-                              <span className="font-label-sm text-[11px] font-bold">4.7</span>
-                              <span className="material-symbols-outlined text-[11px]" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1.5 font-body-sm text-[12px] text-on-surface-variant">
-                            <span className="flex items-center gap-0.5 font-medium text-on-surface">
-                              <span className="material-symbols-outlined text-[14px] text-raw-ochre">schedule</span>
-                              20 mins
-                            </span>
-                            <span>•</span>
-                            <span className="truncate">Bakery, Desserts, Shakes</span>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate('/restaurant/chocolateroom/menu');
-                          }}
-                          className="w-full mt-1 py-1.5 bg-primary hover:bg-primary-container text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow-sm flex items-center justify-center gap-1 cursor-pointer"
-                        >
-                          <span>View Menu</span>
-                          <span className="material-symbols-outlined text-sm">arrow_forward</span>
-                        </button>
-                      </div>
-                    </div>
+                      ))}
                   </div>
                 </div>
 
@@ -978,6 +896,15 @@ function Home() {
               cartCount={cartCount}
               cartTotal={cartTotal}
               cartItems={cartItems}
+              restaurants={restaurants}
+              dishes={dishes}
+              isVegOnly={isVegOnly}
+              activeFilter={activeFilter}
+              activeCoupons={activeCoupons}
+              onClearFilter={() => {
+                setIsVegOnly(false);
+                navigate('/');
+              }}
             />
           )}
         </div>
