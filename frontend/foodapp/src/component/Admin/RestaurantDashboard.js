@@ -18,7 +18,22 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
   // Auth & Store Profile State
   const currentUser = localStorage.getItem('user') || 'Chef Marco';
   const merchantRole = localStorage.getItem('role') || 'merchant';
-  const restaurantName = localStorage.getItem('restaurantName') || 'Toscano Hearth & Pantry';
+  const isAdmin = merchantRole.toLowerCase() === 'admin';
+
+  // Restaurant profile & image state
+  const [myRestaurant, setMyRestaurant] = useState(null);
+  const [allRestaurants, setAllRestaurants] = useState([]);
+  const [isRestaurantEditorOpen, setIsRestaurantEditorOpen] = useState(false);
+  const [restaurantForm, setRestaurantForm] = useState({
+    id: '',
+    name: localStorage.getItem('restaurantName') || 'Kitchen Store',
+    imageUrl: '',
+    cuisines: '',
+    deliveryTime: '25-30 mins',
+    discountBadge: '',
+    location: '',
+  });
+  const restaurantName = myRestaurant?.name || restaurantForm.name || localStorage.getItem('restaurantName') || 'Kitchen Store';
 
   // Store Operational State
   const [isStoreOnline, setIsStoreOnline] = useState(true);
@@ -48,7 +63,9 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
     portions: '40',
     isVeg: true,
     tags: 'Woodfired,Sourdough',
-    imageUrl: ''
+    imageUrl: '',
+    restaurantId: '',
+    restaurantName: '',
   });
 
   // Mobile Bottom Nav Active Tab
@@ -58,15 +75,35 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
 
   // ─────────────────────────────────────────────────────────────
-  // 1. DATA FETCHING: Foods & Orders
+  // 1. DATA FETCHING: Restaurant, Foods & Orders
   // ─────────────────────────────────────────────────────────────
-  const loadCatalog = useCallback(async () => {
+  const loadRestaurantAndCatalog = useCallback(async () => {
     try {
       setLoadingDishes(true);
-      const res = await axiosInstance.get('/food/fetch');
-      if (Array.isArray(res.data) && res.data.length > 0) {
-        // Merge backend foods with fallback defaults if missing fields
-        const formatted = res.data.map((item, idx) => ({
+      let activeRest = null;
+
+      if (isAdmin) {
+        const [allRestRes, foodRes] = await Promise.all([
+          axiosInstance.get('/api/restaurants').catch(() => ({ data: [] })),
+          axiosInstance.get('/food/fetch'),
+        ]);
+        const list = Array.isArray(allRestRes.data) ? allRestRes.data : [];
+        setAllRestaurants(list);
+        activeRest = list[0] || null;
+        if (activeRest) {
+          setMyRestaurant(activeRest);
+          setRestaurantForm({
+            id: activeRest.id || '',
+            name: activeRest.name || '',
+            imageUrl: activeRest.imageUrl || '',
+            cuisines: activeRest.cuisines || '',
+            deliveryTime: activeRest.deliveryTime || '25-30 mins',
+            discountBadge: activeRest.discountBadge || '',
+            location: activeRest.location || '',
+          });
+        }
+        const items = Array.isArray(foodRes.data) ? foodRes.data : [];
+        setDishes(items.map((item, idx) => ({
           fid: item.fid || `DISH-${idx + 1}`,
           fname: item.fname || 'Artisanal Dish',
           category: item.category || 'Woodfired Pizza',
@@ -78,11 +115,47 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
           inStock: item.inStock !== undefined ? item.inStock : true,
           soldCount: Math.floor(10 + (idx * 7) % 30),
           tags: item.tags || 'Chef Special,Artisanal',
-          imageUrl: item.imageUrl || ''
-        }));
-        setDishes(formatted);
+          imageUrl: item.imageUrl || '',
+          restaurantId: item.restaurantId || '',
+          restaurantName: item.restaurantName || '',
+        })));
       } else {
-        setDishes([]);
+        const mineRes = await axiosInstance.get('/api/restaurants/mine').catch(() => ({ data: null }));
+        activeRest = mineRes.data;
+        if (activeRest?.id) {
+          setMyRestaurant(activeRest);
+          setAllRestaurants([activeRest]);
+          setRestaurantForm({
+            id: activeRest.id,
+            name: activeRest.name || '',
+            imageUrl: activeRest.imageUrl || '',
+            cuisines: activeRest.cuisines || '',
+            deliveryTime: activeRest.deliveryTime || '25-30 mins',
+            discountBadge: activeRest.discountBadge || '',
+            location: activeRest.location || '',
+          });
+          localStorage.setItem('restaurantName', activeRest.name || '');
+          const menuRes = await axiosInstance.get(`/food/restaurant/${encodeURIComponent(activeRest.id)}`);
+          const items = Array.isArray(menuRes.data) ? menuRes.data : [];
+          setDishes(items.map((item, idx) => ({
+            fid: item.fid || `DISH-${idx + 1}`,
+            fname: item.fname || 'Artisanal Dish',
+            category: item.category || 'Woodfired Pizza',
+            price: item.price || 299,
+            discountPrice: item.discountPrice || null,
+            prepTime: item.prepTime || 15,
+            portions: item.portions !== undefined ? item.portions : 35,
+            isVeg: item.isVeg !== undefined ? item.isVeg : true,
+            inStock: item.inStock !== undefined ? item.inStock : true,
+            soldCount: Math.floor(10 + (idx * 7) % 30),
+            tags: item.tags || 'Chef Special,Artisanal',
+            imageUrl: item.imageUrl || '',
+            restaurantId: item.restaurantId || activeRest.id,
+            restaurantName: item.restaurantName || activeRest.name,
+          })));
+        } else {
+          setDishes([]);
+        }
       }
     } catch (err) {
       console.warn('Could not load catalog:', err);
@@ -90,7 +163,7 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
     } finally {
       setLoadingDishes(false);
     }
-  }, []);
+  }, [isAdmin]);
 
   const loadBackendOrders = useCallback(async () => {
     try {
@@ -139,9 +212,33 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
   }, []);
 
   useEffect(() => {
-    loadCatalog();
+    loadRestaurantAndCatalog();
     loadBackendOrders();
-  }, [loadCatalog, loadBackendOrders]);
+  }, [loadRestaurantAndCatalog, loadBackendOrders]);
+
+  const handleSaveRestaurantProfile = async (e) => {
+    e.preventDefault();
+    if (!restaurantForm.id) {
+      toast.error('No restaurant selected');
+      return;
+    }
+    try {
+      const res = await axiosInstance.put(
+        `/api/restaurants/${encodeURIComponent(restaurantForm.id)}`,
+        restaurantForm
+      );
+      if (res.data) {
+        setMyRestaurant(res.data);
+        setAllRestaurants(prev => prev.map(r => r.id === res.data.id ? res.data : r));
+        localStorage.setItem('restaurantName', res.data.name || '');
+      }
+      toast.success('Restaurant image & details updated!');
+      setIsRestaurantEditorOpen(false);
+      loadRestaurantAndCatalog();
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Could not update restaurant');
+    }
+  };
 
   // In-Prep Countdown Timer ticker
   useEffect(() => {
@@ -346,13 +443,16 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
       portions: dish.portions || '40',
       isVeg: dish.isVeg !== undefined ? dish.isVeg : true,
       tags: dish.tags || 'Woodfired,Sourdough',
-      imageUrl: dish.imageUrl || ''
+      imageUrl: dish.imageUrl || '',
+      restaurantId: dish.restaurantId || myRestaurant?.id || '',
+      restaurantName: dish.restaurantName || myRestaurant?.name || '',
     });
     setIsDrawerOpen(true);
   };
 
   const handleOpenNewDrawer = () => {
     setEditingDishId(null);
+    const defaultRest = myRestaurant || allRestaurants[0];
     setDrawerForm({
       name: '',
       category: 'Woodfired Pizza',
@@ -362,14 +462,16 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
       portions: '40',
       isVeg: true,
       tags: 'Woodfired,Artisanal,Chef Signature',
-      imageUrl: ''
+      imageUrl: '',
+      restaurantId: defaultRest?.id || '',
+      restaurantName: defaultRest?.name || '',
     });
     setIsDrawerOpen(true);
   };
 
   const handleSaveDrawerDish = async (e) => {
     if (e) e.preventDefault();
-    const { name, category, price, discountPrice, prepTime, portions, isVeg, tags, imageUrl } = drawerForm;
+    const { name, category, price, discountPrice, prepTime, portions, isVeg, tags, imageUrl, restaurantId, restaurantName: formRestName } = drawerForm;
 
     if (!name.trim()) {
       toast.error('Please provide a dish name.');
@@ -381,6 +483,7 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
       return;
     }
 
+    const selectedRest = allRestaurants.find(r => r.id === restaurantId);
     const payload = {
       fid: editingDishId || `ZK-${Date.now().toString().slice(-6)}`,
       fname: name.trim(),
@@ -392,7 +495,11 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
       isVeg: Boolean(isVeg),
       inStock: true,
       tags: tags.trim(),
-      imageUrl: imageUrl.trim()
+      imageUrl: imageUrl.trim(),
+      ...(isAdmin && restaurantId ? {
+        restaurantId,
+        restaurantName: selectedRest?.name || formRestName || restaurantName,
+      } : {}),
     };
 
     try {
@@ -502,8 +609,17 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
               </div>
             </div>
 
-            {/* Right Controls: Audio Chime, Rush Pill, Profile Avatar */}
-            <div className="flex items-center gap-4 shrink-0">
+            {/* Right Controls: Site Admin, Audio Chime, Rush Pill, Profile Avatar */}
+            <div className="flex items-center gap-3 shrink-0">
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/admin/site-content')}
+                  className="px-3 py-1.5 rounded-full bg-[#c20019] hover:bg-[#950010] text-white text-xs font-bold font-mono tracking-wider cursor-pointer"
+                >
+                  Site Banners &amp; Categories
+                </button>
+              )}
               <button
                 onClick={toggleAudioChime}
                 title="Toggle KOT chime alerts"
@@ -540,8 +656,22 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
                   <div className="absolute right-0 mt-2 w-56 bg-[#ffffff] border border-[#eee7dc] rounded-lg shadow-lg py-2 z-50">
                     <div className="px-4 py-2 border-b border-[#eee7dc]">
                       <div className="text-xs font-bold text-[#191816]">{restaurantName}</div>
-                      <div className="text-[11px] font-mono text-[#8E9982] uppercase tracking-wider">{merchantRole} • Indiranagar Hub</div>
+                      <div className="text-[11px] font-mono text-[#8E9982] uppercase tracking-wider">{merchantRole}</div>
                     </div>
+                    {isAdmin && (
+                      <button
+                        onClick={() => { setIsProfileMenuOpen(false); navigate('/admin/site-content'); }}
+                        className="w-full text-left px-4 py-2 text-xs text-[#c20019] font-bold hover:bg-[#faf3e8] flex items-center gap-2"
+                      >
+                        <span className="material-symbols-outlined text-base">photo_library</span> Site Images &amp; Content
+                      </button>
+                    )}
+                    <button
+                      onClick={() => { setIsProfileMenuOpen(false); setIsRestaurantEditorOpen(true); }}
+                      className="w-full text-left px-4 py-2 text-xs text-[#1e1b15] hover:bg-[#faf3e8] flex items-center gap-2"
+                    >
+                      <span className="material-symbols-outlined text-base">storefront</span> Edit Restaurant Image
+                    </button>
                     <button
                       onClick={() => { setIsProfileMenuOpen(false); navigate('/merchant/register'); }}
                       className="w-full text-left px-4 py-2 text-xs text-[#1e1b15] hover:bg-[#faf3e8] flex items-center gap-2"
@@ -954,18 +1084,146 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
                     Real-time 86'ing, portion allotment, formula specs, and catalog publishing.
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="px-2.5 py-1 bg-[#f4ede2] text-[#5d3f3d] font-mono text-xs rounded-lg font-bold">
                     {dishes.length} Active Dishes
                   </span>
                   <button
+                    type="button"
+                    onClick={() => setIsRestaurantEditorOpen(v => !v)}
+                    className="px-3.5 py-2 bg-[#faf3e8] hover:bg-[#eee7dc] border border-[#eee7dc] text-[#191816] rounded-lg text-xs font-mono font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-base">add_photo_alternate</span>
+                    <span>Restaurant Image</span>
+                  </button>
+                  <button
                     onClick={handleOpenNewDrawer}
-                    className="px-4 py-2 bg-[#c20019] hover:bg-[#950010] text-white rounded-lg text-xs font-mono font-bold uppercase tracking-wider shadow-sm flex items-center gap-1.5 transition-all"
+                    className="px-4 py-2 bg-[#c20019] hover:bg-[#950010] text-white rounded-lg text-xs font-mono font-bold uppercase tracking-wider shadow-sm flex items-center gap-1.5 transition-all cursor-pointer"
                   >
                     <span className="material-symbols-outlined text-base">add</span> Add New Dish
                   </button>
                 </div>
               </div>
+
+              {/* RESTAURANT IMAGE & STORE PROFILE EDITOR */}
+              {isRestaurantEditorOpen && (
+                <div className="bg-[#ffffff] p-5 rounded-xl border border-[#eee7dc] shadow-sm space-y-4">
+                  <div className="flex items-center justify-between border-b border-[#eee7dc] pb-2">
+                    <div>
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-[#950010] font-bold">
+                        {isAdmin ? 'Admin Restaurant Editor' : 'My Restaurant Appearance'}
+                      </span>
+                      <h4 className="text-base font-bold text-[#191816]">Restaurant Card Image &amp; Store Details</h4>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsRestaurantEditorOpen(false)}
+                      className="p-1 rounded-lg hover:bg-[#faf3e8] text-[#5d3f3d] cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-lg">close</span>
+                    </button>
+                  </div>
+
+                  {isAdmin && allRestaurants.length > 0 && (
+                    <div className="space-y-1">
+                      <label className="font-mono text-xs uppercase font-bold text-[#191816]">Select Restaurant</label>
+                      <select
+                        value={restaurantForm.id}
+                        onChange={(e) => {
+                          const picked = allRestaurants.find(r => r.id === e.target.value);
+                          if (picked) {
+                            setMyRestaurant(picked);
+                            setRestaurantForm({
+                              id: picked.id,
+                              name: picked.name || '',
+                              imageUrl: picked.imageUrl || '',
+                              cuisines: picked.cuisines || '',
+                              deliveryTime: picked.deliveryTime || '25-30 mins',
+                              discountBadge: picked.discountBadge || '',
+                              location: picked.location || '',
+                            });
+                          }
+                        }}
+                        className="w-full px-3 py-2 rounded-lg bg-[#faf3e8] border border-[#eee7dc] text-sm"
+                      >
+                        {allRestaurants.map(r => (
+                          <option key={r.id} value={r.id}>{r.name} ({r.id})</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  <form onSubmit={handleSaveRestaurantProfile} className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="font-mono text-xs uppercase font-bold">Restaurant Name</label>
+                      <input
+                        type="text"
+                        required
+                        value={restaurantForm.name}
+                        onChange={(e) => setRestaurantForm({ ...restaurantForm, name: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg bg-[#faf3e8] border border-[#eee7dc] text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="font-mono text-xs uppercase font-bold">Cuisines</label>
+                      <input
+                        type="text"
+                        value={restaurantForm.cuisines}
+                        onChange={(e) => setRestaurantForm({ ...restaurantForm, cuisines: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg bg-[#faf3e8] border border-[#eee7dc] text-sm"
+                      />
+                    </div>
+                    <div className="md:col-span-2 space-y-1">
+                      <label className="font-mono text-xs uppercase font-bold">Restaurant Card &amp; Banner Image URL</label>
+                      <div className="flex items-center gap-3">
+                        <input
+                          type="url"
+                          value={restaurantForm.imageUrl}
+                          onChange={(e) => setRestaurantForm({ ...restaurantForm, imageUrl: e.target.value })}
+                          placeholder="https://images.unsplash.com/..."
+                          className="flex-1 px-3 py-2 rounded-lg bg-[#faf3e8] border border-[#eee7dc] text-sm"
+                        />
+                        {restaurantForm.imageUrl && (
+                          <img src={restaurantForm.imageUrl} alt="Store preview" className="w-16 h-12 rounded-lg object-cover border shrink-0" />
+                        )}
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="font-mono text-xs uppercase font-bold">Delivery Time</label>
+                      <input
+                        type="text"
+                        value={restaurantForm.deliveryTime}
+                        onChange={(e) => setRestaurantForm({ ...restaurantForm, deliveryTime: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg bg-[#faf3e8] border border-[#eee7dc] text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="font-mono text-xs uppercase font-bold">Promo Badge</label>
+                      <input
+                        type="text"
+                        value={restaurantForm.discountBadge}
+                        onChange={(e) => setRestaurantForm({ ...restaurantForm, discountBadge: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg bg-[#faf3e8] border border-[#eee7dc] text-sm"
+                      />
+                    </div>
+                    <div className="md:col-span-2 flex justify-end gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsRestaurantEditorOpen(false)}
+                        className="px-4 py-2 rounded-lg border border-[#eee7dc] text-xs font-mono font-bold uppercase cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="px-5 py-2 rounded-lg bg-[#191816] hover:bg-black text-white text-xs font-mono font-bold uppercase cursor-pointer"
+                      >
+                        Save Restaurant Image &amp; Info
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
 
               {/* Filter & Search Console */}
               <div className="bg-[#ffffff] p-3 rounded-xl border border-[#eee7dc] shadow-sm space-y-3">
@@ -1168,6 +1426,50 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
                         <span className="font-mono text-xs text-[#5d3f3d]">portions per day</span>
                       </div>
                     </div>
+
+                    {/* Dish Image URL + Live Preview */}
+                    <div className="md:col-span-12 space-y-1">
+                      <label className="font-mono text-xs uppercase font-bold text-[#191816]">Dish Image URL</label>
+                      <div className="flex items-center gap-3">
+                        <input
+                          className="flex-1 bg-[#ffffff] px-3 py-2 rounded-lg text-sm text-[#1e1b15] border border-[#eee7dc] focus:outline-none"
+                          placeholder="https://images.unsplash.com/..."
+                          type="url"
+                          value={drawerForm.imageUrl}
+                          onChange={(e) => setDrawerForm({ ...drawerForm, imageUrl: e.target.value })}
+                        />
+                        {drawerForm.imageUrl && (
+                          <img
+                            src={drawerForm.imageUrl}
+                            alt="Dish preview"
+                            className="w-14 h-14 rounded-lg object-cover border border-[#eee7dc] shrink-0"
+                          />
+                        )}
+                      </div>
+                    </div>
+
+                    {isAdmin && allRestaurants.length > 0 && (
+                      <div className="md:col-span-12 space-y-1">
+                        <label className="font-mono text-xs uppercase font-bold text-[#191816]">Assigned Restaurant (Admin)</label>
+                        <select
+                          className="w-full bg-[#ffffff] px-3 py-2 rounded-lg text-sm text-[#1e1b15] border border-[#eee7dc] focus:outline-none"
+                          value={drawerForm.restaurantId}
+                          onChange={(e) => {
+                            const picked = allRestaurants.find(r => r.id === e.target.value);
+                            setDrawerForm({
+                              ...drawerForm,
+                              restaurantId: e.target.value,
+                              restaurantName: picked?.name || '',
+                            });
+                          }}
+                        >
+                          <option value="">-- Select Restaurant --</option>
+                          {allRestaurants.map(r => (
+                            <option key={r.id} value={r.id}>{r.name} ({r.id})</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
 
                     {/* Tags */}
                     <div className="md:col-span-12 space-y-1">

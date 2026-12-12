@@ -40,6 +40,7 @@ function Home() {
   const [restaurants, setRestaurants] = useState([]);
   const [dishes, setDishes] = useState([]);
   const [activeCoupons, setActiveCoupons] = useState([]);
+  const [siteContent, setSiteContent] = useState(null);
   const [favorites, setFavorites] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('zayka_favorites') || '{}');
@@ -96,7 +97,7 @@ function Home() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Fetch dynamic restaurants, catalog dishes, and active promo coupons
+  // Fetch dynamic restaurants, catalog dishes, active promo coupons, and site content
   useEffect(() => {
     axiosInstance.get('/api/restaurants')
       .then((res) => setRestaurants(Array.isArray(res.data) ? res.data : []))
@@ -107,7 +108,22 @@ function Home() {
     axiosInstance.get('/coupons/active')
       .then((res) => setActiveCoupons(Array.isArray(res.data) ? res.data : []))
       .catch(() => {});
+    axiosInstance.get('/api/site-content')
+      .then((res) => { if (res.data) setSiteContent(res.data); })
+      .catch(() => {});
   }, []);
+
+  const heroBanner = {
+    badge: siteContent?.heroBadge || HERO_BANNER.badge,
+    titleLine1: siteContent?.heroTitleLine1 || HERO_BANNER.titleLine1,
+    titleLine2: siteContent?.heroTitleLine2 || HERO_BANNER.titleLine2,
+    subtitle: siteContent?.heroSubtitle || HERO_BANNER.subtitle,
+    imageUrl: siteContent?.heroImageUrl || HERO_BANNER.imageUrl,
+    imageAlt: siteContent?.heroImageAlt || HERO_BANNER.imageAlt,
+  };
+  const cuisineCategories = Array.isArray(siteContent?.categories) && siteContent.categories.length > 0
+    ? siteContent.categories
+    : CUISINE_CATEGORIES;
 
   // Listen to tab & filter query parameters (?tab=quick, ?filter=eatright|offers)
   useEffect(() => {
@@ -463,27 +479,27 @@ function Home() {
                   </div>
                 </div>
 
-                {/* 2B. SHARED HOME HERO BANNER (matches Desktop HeroShowcase) */}
+                {/* 2B. SHARED HOME HERO BANNER (matches Desktop HeroShowcase, controlled by Admin) */}
                 <div className="px-margin pt-space-md">
                   <section className="relative overflow-hidden rounded-2xl bg-ink text-oat-50 border border-sandborder/30 shadow-card">
                     <div className="relative h-44 w-full overflow-hidden">
                       <img
-                        alt={HERO_BANNER.imageAlt}
+                        alt={heroBanner.imageAlt}
                         className="w-full h-full object-cover object-center"
-                        src={HERO_BANNER.imageUrl}
+                        src={heroBanner.imageUrl}
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/60 to-transparent"></div>
                       <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-crimson text-white text-[9px] font-bold uppercase tracking-widest">
-                        <span>{HERO_BANNER.badge}</span>
+                        <span>{heroBanner.badge}</span>
                       </div>
                     </div>
                     <div className="p-4 space-y-2.5">
                       <h2 className="text-xl font-serif font-bold text-white tracking-tight leading-snug">
-                        {HERO_BANNER.titleLine1}{' '}
-                        <span className="italic font-normal text-oat-200">{HERO_BANNER.titleLine2}</span>
+                        {heroBanner.titleLine1}{' '}
+                        <span className="italic font-normal text-oat-200">{heroBanner.titleLine2}</span>
                       </h2>
                       <p className="text-xs text-oat-300 font-light leading-relaxed">
-                        {HERO_BANNER.subtitle}
+                        {heroBanner.subtitle}
                       </p>
                       <div className="pt-1 flex flex-wrap items-center gap-2.5">
                         <button
@@ -504,17 +520,17 @@ function Home() {
                   </section>
                 </div>
 
-                {/* 3. WHAT'S ON YOUR MIND? CATEGORY SECTION (identical to Desktop) */}
+                {/* 3. WHAT'S ON YOUR MIND? CATEGORY SECTION (identical to Desktop, controlled by Admin) */}
                 <div className="pt-space-xl flex flex-col">
                   <div className="px-margin flex items-center justify-between">
                     <div>
-                      <h3 className="font-headline-sm text-headline-sm font-semibold text-on-surface">What's on your mind?</h3>
-                      <p className="font-body-sm text-body-sm text-on-surface-variant">Handcrafted picks from your favorite cuisines</p>
+                      <h3 className="font-headline-sm text-headline-sm font-semibold text-on-surface">{siteContent?.cuisineHeading || "What's on your mind?"}</h3>
+                      <p className="font-body-sm text-body-sm text-on-surface-variant">{siteContent?.cuisineSubheading || 'Handcrafted picks from your favorite cuisines'}</p>
                     </div>
                   </div>
                   {/* Category Circular Carousel */}
                   <div className="flex items-center gap-space-md overflow-x-auto px-margin pt-space-md pb-2 no-scrollbar">
-                    {CUISINE_CATEGORIES.map((cat) => (
+                    {cuisineCategories.map((cat) => (
                       <div
                         key={cat.slug}
                         className="shrink-0 flex flex-col items-center gap-1.5 cursor-pointer group active:scale-95 transition-transform"
@@ -540,7 +556,7 @@ function Home() {
                   <div className="px-margin flex items-center justify-between mb-space-sm">
                     <div className="flex items-center gap-2">
                       <span className="material-symbols-outlined text-tertiary text-[20px]" style={{ fontVariationSettings: "'FILL' 1" }}>verified</span>
-                      <h3 className="font-headline-sm text-headline-sm font-semibold text-on-surface">Top rated near you</h3>
+                      <h3 className="font-headline-sm text-headline-sm font-semibold text-on-surface">{siteContent?.restaurantsHeading || 'Top rated near you'}</h3>
                     </div>
                   </div>
 
@@ -893,6 +909,7 @@ function Home() {
               isVegOnly={isVegOnly}
               activeFilter={activeFilter}
               activeCoupons={activeCoupons}
+              siteContent={siteContent}
               onClearFilter={() => {
                 setIsVegOnly(false);
                 navigate('/');

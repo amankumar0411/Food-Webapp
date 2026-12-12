@@ -27,6 +27,9 @@ public class DataInitializer implements CommandLineRunner {
     private com.aman.repository.DiscountCouponRepository discountCouponRepository;
 
     @Autowired
+    private com.aman.repository.SiteContentRepository siteContentRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
@@ -42,6 +45,7 @@ public class DataInitializer implements CommandLineRunner {
         seedRestaurants();
         seedFoodCatalog();
         seedCoupons();
+        seedSiteContent();
     }
 
     private void migrateFoodTable() {
@@ -247,6 +251,13 @@ public class DataInitializer implements CommandLineRunner {
             );
             discountCouponRepository.saveAll(coupons);
             System.out.println(">>> Seeded 4 default promotional discount coupons");
+        }
+    }
+
+    private void seedSiteContent() {
+        if (!siteContentRepository.existsById("default")) {
+            siteContentRepository.save(com.aman.controller.SiteContentController.buildDefaults());
+            System.out.println(">>> Seeded default home site content & category images");
         }
     }
 }

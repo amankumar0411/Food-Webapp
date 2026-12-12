@@ -24,6 +24,7 @@ import { Toaster } from 'react-hot-toast';
 const RestaurantDashboard = lazy(() => import('./component/Admin/RestaurantDashboard'));
 const AdminOrderDtls = lazy(() => import('./component/Admin/AdminOrderDtls'));
 const AdminCoupons = lazy(() => import('./component/Admin/AdminCoupons'));
+const AdminSiteContent = lazy(() => import('./component/Admin/AdminSiteContent'));
 const DriverLogin = lazy(() => import('./component/Client/DriverLogin'));
 const DriverRegister = lazy(() => import('./component/Client/DriverRegister'));
 const DriverDashboard = lazy(() => import('./component/Client/DriverDashboard'));
@@ -189,6 +190,7 @@ function App() {
           <Route path="/driver/dashboard" element={<ProtectedRoute allowedRoles={['driver', 'admin']}><DriverDashboard /></ProtectedRoute>} />
 
           {/* 2. MERCHANT / ADMIN ROUTES */}
+          <Route path="/admin/site-content" element={<ProtectedRoute allowedRoles={['admin']}><AdminSiteContent /></ProtectedRoute>} />
           <Route path="/admin/coupons" element={<ProtectedRoute allowedRoles={['admin', 'merchant']}><AdminCoupons /></ProtectedRoute>} />
           <Route path="/merchant/dashboard" element={<ProtectedRoute allowedRoles={['admin', 'merchant']}><RestaurantDashboard searchQuery={searchQuery} /></ProtectedRoute>} />
           {isMerchantOrAdmin && (

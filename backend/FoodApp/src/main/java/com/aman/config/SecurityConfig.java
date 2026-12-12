@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -65,7 +66,13 @@ public class SecurityConfig {
                 auth.requestMatchers("/register/**").permitAll();
                 // /api/voice-order/** is NOT listed here: voice orders write to the caller's cart, so they need a login (anyRequest below)
                 auth.requestMatchers("/reviews/food/**").permitAll();
-                auth.requestMatchers("/api/restaurants/**").permitAll();
+                auth.requestMatchers(HttpMethod.GET, "/api/site-content").permitAll();
+                auth.requestMatchers(HttpMethod.PUT, "/api/site-content").hasRole("ADMIN");
+                auth.requestMatchers("/api/restaurants/mine").hasAnyRole("ADMIN", "MERCHANT");
+                auth.requestMatchers(HttpMethod.POST, "/api/restaurants").hasRole("ADMIN");
+                auth.requestMatchers(HttpMethod.DELETE, "/api/restaurants/**").hasRole("ADMIN");
+                auth.requestMatchers(HttpMethod.PUT, "/api/restaurants/**").hasAnyRole("ADMIN", "MERCHANT");
+                auth.requestMatchers(HttpMethod.GET, "/api/restaurants/**").permitAll();
                 auth.requestMatchers("/api/payments/config").permitAll();
                 auth.requestMatchers("/order-dtls/pricing").permitAll();
                 auth.requestMatchers("/coupons/validate", "/coupons/active").permitAll();

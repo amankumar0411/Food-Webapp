@@ -45,6 +45,12 @@ public class FoodService {
             if (fs.getPrepTime() != null) f.setPrepTime(fs.getPrepTime());
             if (fs.getDiscountPrice() != null) f.setDiscountPrice(fs.getDiscountPrice());
             if (fs.getTags() != null) f.setTags(fs.getTags());
+            if (fs.getRestaurantId() != null && !fs.getRestaurantId().isBlank()) {
+                f.setRestaurantId(fs.getRestaurantId().trim().toLowerCase());
+            }
+            if (fs.getRestaurantName() != null && !fs.getRestaurantName().isBlank()) {
+                f.setRestaurantName(fs.getRestaurantName().trim());
+            }
             
             // Save the updated record back to the database
             frepo.save(f);

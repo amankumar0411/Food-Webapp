@@ -15,9 +15,22 @@ function DesktopFoodContent({
   isVegOnly = false,
   activeFilter = '',
   activeCoupons = [],
+  siteContent = null,
   onClearFilter,
 }) {
   const [newsletterEmail, setNewsletterEmail] = useState('');
+
+  const heroBanner = {
+    badge: siteContent?.heroBadge || HERO_BANNER.badge,
+    titleLine1: siteContent?.heroTitleLine1 || HERO_BANNER.titleLine1,
+    titleLine2: siteContent?.heroTitleLine2 || HERO_BANNER.titleLine2,
+    subtitle: siteContent?.heroSubtitle || HERO_BANNER.subtitle,
+    imageUrl: siteContent?.heroImageUrl || HERO_BANNER.imageUrl,
+    imageAlt: siteContent?.heroImageAlt || HERO_BANNER.imageAlt,
+  };
+  const cuisineCategories = Array.isArray(siteContent?.categories) && siteContent.categories.length > 0
+    ? siteContent.categories
+    : CUISINE_CATEGORIES;
 
   const restaurantList = restaurants.length > 0 ? restaurants : FALLBACK_RESTAURANTS;
 
@@ -64,14 +77,14 @@ function DesktopFoodContent({
           <div className="grid grid-cols-1 md:grid-cols-12 items-center">
             <div className="md:col-span-7 p-8 md:p-12 z-10 space-y-5">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-crimson text-white text-[10px] font-bold uppercase tracking-widest">
-                <span>{HERO_BANNER.badge}</span>
+                <span>{heroBanner.badge}</span>
               </div>
               <h1 className="text-3xl md:text-5xl font-serif font-bold text-white tracking-tight leading-tight">
-                {HERO_BANNER.titleLine1}<br />
-                <span className="italic font-normal text-oat-200">{HERO_BANNER.titleLine2}</span>
+                {heroBanner.titleLine1}<br />
+                <span className="italic font-normal text-oat-200">{heroBanner.titleLine2}</span>
               </h1>
               <p className="text-sm text-oat-300 max-w-md font-light leading-relaxed">
-                {HERO_BANNER.subtitle}
+                {heroBanner.subtitle}
               </p>
               <div className="pt-2 flex flex-wrap items-center gap-4">
                 <button
@@ -90,9 +103,9 @@ function DesktopFoodContent({
             </div>
             <div className="md:col-span-5 h-64 md:h-full relative min-h-[300px]">
               <img
-                alt={HERO_BANNER.imageAlt}
+                alt={heroBanner.imageAlt}
                 className="absolute inset-0 w-full h-full object-cover object-center"
-                src={HERO_BANNER.imageUrl}
+                src={heroBanner.imageUrl}
               />
               <div className="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-r from-ink via-transparent to-transparent"></div>
             </div>
@@ -164,12 +177,12 @@ function DesktopFoodContent({
         <section className="space-y-6">
           <div className="flex items-end justify-between">
             <div>
-              <h2 className="text-2xl font-bold tracking-tight text-ink font-serif">What’s on your mind?</h2>
-              <p className="text-xs text-ink-muted uppercase tracking-wider mt-1">Handcrafted picks from your favorite cuisines</p>
+              <h2 className="text-2xl font-bold tracking-tight text-ink font-serif">{siteContent?.cuisineHeading || 'What’s on your mind?'}</h2>
+              <p className="text-xs text-ink-muted uppercase tracking-wider mt-1">{siteContent?.cuisineSubheading || 'Handcrafted picks from your favorite cuisines'}</p>
             </div>
           </div>
           <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-4 sm:gap-6 text-center">
-            {CUISINE_CATEGORIES.map((cat) => (
+            {cuisineCategories.map((cat) => (
               <a
                 key={cat.slug}
                 className="group flex flex-col items-center space-y-2 cursor-pointer"
@@ -190,9 +203,9 @@ function DesktopFoodContent({
         <section className="space-y-6 pt-4">
           <div id="top-rated-restaurants" className="flex items-center justify-between scroll-mt-24">
             <div>
-              <h2 className="text-2xl font-bold tracking-tight text-ink font-serif">Top rated near you</h2>
+              <h2 className="text-2xl font-bold tracking-tight text-ink font-serif">{siteContent?.restaurantsHeading || 'Top rated near you'}</h2>
               <p className="text-xs text-ink-muted uppercase tracking-wider mt-1">
-                {visibleRestaurants.length} curated dining partner{visibleRestaurants.length === 1 ? '' : 's'}
+                {visibleRestaurants.length} {siteContent?.restaurantsSubheading || 'curated dining partners'}
                 {isVegOnly ? ' • Veg Options Available' : ''}
               </p>
             </div>
@@ -302,7 +315,7 @@ function DesktopFoodContent({
             <div className="md:col-span-2 space-y-4">
               <BrandLogo size="md" />
               <p className="text-xs text-ink-soft max-w-sm leading-relaxed">
-                Botanical editorial dining delivered fresh. We curate premier local kitchens, fine roasters, and artisanal patisseries straight to your doorstep across Bengaluru.
+                {siteContent?.footerTagline || 'Botanical editorial dining delivered fresh. We curate premier local kitchens, fine roasters, and artisanal patisseries straight to your doorstep across Bengaluru.'}
               </p>
               <div className="pt-2 text-[11px] text-ink-muted">
                 © 2025 Zayka Food Technologies Pvt. Ltd. All rights reserved.

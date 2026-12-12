@@ -81,4 +81,13 @@ public class AccessControl {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only manage your own restaurant's dishes");
         }
     }
+
+    /** Admins may touch any restaurant; merchants only their own restaurant record. */
+    public void requireRestaurantAccess(String restaurantId) {
+        if (isAdmin()) return;
+        String mine = isMerchant() ? merchantRestaurantId() : null;
+        if (mine == null || restaurantId == null || !mine.equalsIgnoreCase(restaurantId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only manage your own restaurant");
+        }
+    }
 }

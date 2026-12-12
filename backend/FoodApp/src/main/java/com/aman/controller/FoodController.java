@@ -88,7 +88,12 @@ private FoodService fservice;
 	public ResponseEntity<String> updateData(@PathVariable String fid,@Valid @RequestBody Food newfood)
 	{
 		String msg="FOOD ITEM UPDATED SUCCESSFULLY";
-		manageableFood(fid);
+		Food existing = manageableFood(fid);
+		if (!access.isAdmin()) {
+			// Merchants cannot reassign a dish to another restaurant
+			newfood.setRestaurantId(existing.getRestaurantId());
+			newfood.setRestaurantName(existing.getRestaurantName());
+		}
 		fservice.updateData(fid, newfood);
 		return new ResponseEntity<String>(msg,HttpStatus.OK);
 	}
