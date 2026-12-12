@@ -1,14 +1,29 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import toast from 'react-hot-toast';
+import BrandLogo from '../common/BrandLogo';
 
 const POLL_INTERVAL = 15000;
+
+const STATUS_OPTIONS = [
+  { value: 'PAID', label: 'Paid', badgeClass: 'bg-[#faf3e8] text-[#5d3f3d] border-[#e6dcd0]' },
+  { value: 'PREPARING', label: 'Preparing', badgeClass: 'bg-[#fef3c7] text-[#92400e] border-[#f5d08a]' },
+  { value: 'READY_FOR_PICKUP', label: 'Awaiting Courier Pickup', badgeClass: 'bg-[#d9e7c9] text-[#141e0c] border-[#8E9982]' },
+  { value: 'OUT_FOR_DELIVERY', label: 'Out for Delivery', badgeClass: 'bg-[#191816] text-white border-[#191816]' },
+  { value: 'DELIVERED', label: 'Delivered', badgeClass: 'bg-[#d9e7c9] text-[#3f4b35] border-[#3f4b35]/40' },
+  { value: 'CANCELLED', label: 'Cancelled', badgeClass: 'bg-[#ffdad6] text-[#930010] border-[#e6bdb9]' },
+];
+
+const STATUS_META = STATUS_OPTIONS.reduce((acc, opt) => {
+  acc[opt.value] = opt;
+  return acc;
+}, {});
 
 // Safely convert LocalDateTime — Spring may serialize as string OR as [y,m,d,h,min,s] array
 function safeDate(val) {
   if (!val) return null;
   if (typeof val === 'string') return new Date(val);
-  // Array format: [year, month(1-based), day, hour, min, sec]
   if (Array.isArray(val)) {
     const [y, mo, d, h = 0, mi = 0, s = 0] = val;
     return new Date(y, mo - 1, d, h, mi, s);
@@ -16,23 +31,62 @@ function safeDate(val) {
   return new Date(val);
 }
 
+function normalizeRow(r) {
+  const id = r.id || r.ID;
+  const unitPrice = r.unitPrice ?? r.unit_price ?? r.UNIT_PRICE;
+  const totalPrice = r.totalPrice ?? r.total_price ?? r.TOTAL_PRICE;
+  const grandTotal = r.grandTotal ?? r.grand_total ?? r.GRAND_TOTAL;
+  const paymentDate = r.paymentDate || r.payment_date || r.PAYMENT_DATE;
+  const uname = r.uname || r.UNAME || 'Guest';
+  const fname = r.fname || r.FNAME || 'Dish';
+  const qty = r.qty || r.QTY || 1;
+  const deliveryAddress = r.deliveryAddress || r.delivery_address || 'Standard Delivery';
+  const phoneNumber = r.phoneNumber || r.phone_number || '';
+  const paymentMethod = r.paymentMethod || r.payment_method || 'Online';
+  const orderStatus = (r.orderStatus || r.order_status || r.paymentStatus || 'PAID').toUpperCase();
+  const driverUname = (r.driverUname || r.driver_uname || '').trim();
+
+  return {
+    id,
+    unitPrice,
+    totalPrice,
+    grandTotal,
+    paymentDate,
+    uname,
+    fname,
+    qty,
+    deliveryAddress,
+    phoneNumber,
+    paymentMethod,
+    orderStatus,
+    driverUname,
+  };
+}
+
 function AdminOrderDtls() {
-  const [records, setRecords]       = useState([]);
-  const [loading, setLoading]       = useState(true);
-  const [error, setError]           = useState(null);
+  const navigate = useNavigate();
+  const role = (localStorage.getItem('role') || 'merchant').toLowerCase();
+  const isAdmin = role === 'admin';
+
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
+  const [records, setRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(null);
-  const [search, setSearch]         = useState('');
+  const [search, setSearch] = useState('');
   const [filterUser, setFilterUser] = useState('All');
-  const [newIds, setNewIds]         = useState(new Set());
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [newIds, setNewIds] = useState(new Set());
   const prevIds = useRef(new Set());
   const timerRef = useRef(null);
 
   const fetchRecords = useCallback((silent = false) => {
-    axiosInstance.get('/order-dtls/all')
-      .then(res => {
-        const data = res.data || [];
-        const incoming = new Set(data.map(r => r.id));
-        const brandNew = new Set([...incoming].filter(id => !prevIds.current.has(id)));
+    axiosInstance
+      .get('/order-dtls/all')
+      .then((res) => {
+        const data = Array.isArray(res.data) ? res.data : [];
+        const incoming = new Set(data.map((r) => r.id || r.ID));
+        const brandNew = new Set([...incoming].filter((id) => !prevIds.current.has(id)));
         if (brandNew.size > 0 && prevIds.current.size > 0) {
           setNewIds(brandNew);
           setTimeout(() => setNewIds(new Set()), 4000);
@@ -45,13 +99,23 @@ function AdminOrderDtls() {
       })
       .catch((err) => {
         const status = err?.response?.status;
-        const msg = status === 401 ? 'Session expired — please log in again.'
-                  : status === 403 ? 'Access denied.'
-                  : status === 500 ? 'Server error (500) — check backend logs.'
-                  : `Failed to load order details (${status || 'network error'}).`;
+        const msg =
+          status === 401
+            ? 'Session expired — please log in again.'
+            : status === 403
+            ? 'Access denied.'
+            : status === 500
+            ? 'Server error (500) — check backend logs.'
+            : `Failed to load order details (${status || 'network error'}).`;
         setError(msg);
         if (!silent) setLoading(false);
       });
+  }, []);
+
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth < 1024);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
   }, []);
 
   useEffect(() => {
@@ -60,208 +124,605 @@ function AdminOrderDtls() {
     return () => clearInterval(timerRef.current);
   }, [fetchRecords]);
 
-  const uniqueUsers = ['All', ...new Set(records.map(r => r.uname).filter(Boolean))];
+  const normalizedRecords = useMemo(() => records.map(normalizeRow), [records]);
 
-  const filtered = records.filter(r => {
-    const matchUser   = filterUser === 'All' || r.uname === filterUser;
-    const q = search.toLowerCase();
-    const matchSearch = !q ||
-      (r.fname || '').toLowerCase().includes(q) ||
-      (r.uname || '').toLowerCase().includes(q) ||
-      (r.fid   || '').toLowerCase().includes(q);
-    return matchUser && matchSearch;
-  });
+  const uniqueUsers = useMemo(
+    () => ['All', ...new Set(normalizedRecords.map((r) => r.uname).filter(Boolean))],
+    [normalizedRecords]
+  );
 
-  const totalRevenue   = records.reduce((s, r) => s + Number(r.totalPrice || r.total_price || 0), 0);
-  const todayStr        = new Date().toDateString();
-  const todayCount      = records.filter(r => { const d = safeDate(r.paymentDate || r.payment_date); return d && d.toDateString() === todayStr; }).length;
-  const uniquePayments  = new Set(records.map(r => { const d = safeDate(r.paymentDate || r.payment_date); return (r.uname || r.UNAME) + '_' + (d ? d.toISOString().substring(0, 16) : ''); })).size;
+  const statusCounts = useMemo(() => {
+    const counts = { ALL: normalizedRecords.length };
+    for (const opt of STATUS_OPTIONS) counts[opt.value] = 0;
+    for (const row of normalizedRecords) {
+      counts[row.orderStatus] = (counts[row.orderStatus] || 0) + 1;
+    }
+    return counts;
+  }, [normalizedRecords]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return normalizedRecords.filter((row) => {
+      const matchUser = filterUser === 'All' || row.uname === filterUser;
+      const matchStatus = statusFilter === 'ALL' || row.orderStatus === statusFilter;
+      const matchSearch =
+        !q ||
+        String(row.id || '').includes(q) ||
+        row.fname.toLowerCase().includes(q) ||
+        row.uname.toLowerCase().includes(q) ||
+        row.phoneNumber.toLowerCase().includes(q) ||
+        row.driverUname.toLowerCase().includes(q);
+      return matchUser && matchStatus && matchSearch;
+    });
+  }, [normalizedRecords, filterUser, statusFilter, search]);
+
+  const totalRevenue = useMemo(
+    () =>
+      normalizedRecords
+        .filter((r) => r.orderStatus !== 'CANCELLED')
+        .reduce((s, r) => s + Number(r.totalPrice ?? r.grandTotal ?? 0), 0),
+    [normalizedRecords]
+  );
+
+  const filteredRevenue = useMemo(
+    () => filtered.reduce((s, r) => s + Number(r.totalPrice ?? 0), 0),
+    [filtered]
+  );
+
+  const todayCount = useMemo(() => {
+    const todayStr = new Date().toDateString();
+    return normalizedRecords.filter((r) => {
+      const d = safeDate(r.paymentDate);
+      return d && d.toDateString() === todayStr;
+    }).length;
+  }, [normalizedRecords]);
+
+  const uniquePayments = useMemo(
+    () =>
+      new Set(
+        normalizedRecords.map((r) => {
+          const d = safeDate(r.paymentDate);
+          return `${r.uname}_${d ? d.toISOString().substring(0, 16) : ''}`;
+        })
+      ).size,
+    [normalizedRecords]
+  );
 
   const updateStatus = (id, newStatus) => {
-    axiosInstance.put(`/order-dtls/status/${id}`, { orderStatus: newStatus })
+    axiosInstance
+      .put(`/order-dtls/status/${id}`, { orderStatus: newStatus })
       .then(() => {
-        setRecords(prev => prev.map(r => (r.id === id || r.ID === id) ? { ...r, orderStatus: newStatus, order_status: newStatus } : r));
-        toast.success(`Order updated to ${newStatus}`);
+        setRecords((prev) =>
+          prev.map((r) =>
+            (r.id || r.ID) === id ? { ...r, orderStatus: newStatus, order_status: newStatus } : r
+          )
+        );
+        const label = STATUS_META[newStatus]?.label || newStatus;
+        toast.success(`Order #${id} updated to ${label}`);
       })
-      .catch(() => {
-        toast.error("Failed to update order status");
+      .catch((err) => {
+        toast.error(err?.response?.data?.error || 'Failed to update order status');
       });
   };
 
+  const hasActiveFilters = statusFilter !== 'ALL' || filterUser !== 'All' || search.trim() !== '';
+
+  const resetFilters = () => {
+    setStatusFilter('ALL');
+    setFilterUser('All');
+    setSearch('');
+  };
+
   return (
-    <div style={{ padding: '30px 20px', maxWidth: 1350, margin: '0 auto' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 22, flexWrap: 'wrap', gap: 10 }}>
-        <div>
-          <h2 style={{ fontWeight: 900, color: 'var(--text-color)', margin: 0 }}>🏪 Merchant Order Management</h2>
-          <p style={{ color: '#888', margin: '4px 0 0', fontSize: '0.88rem' }}>
-            Manage order preparation, dispatch, delivery status, and customer details
-            {lastUpdated && <span style={{ marginLeft: 10, color: '#10b981', fontWeight: 600 }}>● {lastUpdated.toLocaleTimeString('en-IN')}</span>}
-          </p>
-        </div>
-        <button onClick={() => fetchRecords(false)} style={{
-          padding: '9px 18px', borderRadius: 10, border: '1.5px solid var(--border-color, #ddd)',
-          background: 'var(--card-bg)', color: 'var(--text-color)', fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem'
-        }}>🔄 Refresh</button>
-      </div>
-
-      {/* Stats */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 14, marginBottom: 22 }}>
-        {[
-          { label: 'Total Line Items', value: records.length,      color: '#5227FF', icon: '📋' },
-          { label: "Today's Orders",   value: todayCount,          color: '#f59e0b', icon: '🕐' },
-          { label: 'Transactions',     value: uniquePayments,      color: '#06b6d4', icon: '💳' },
-          { label: 'Total Revenue',    value: `₹${totalRevenue.toFixed(0)}`, color: '#10b981', icon: '💰' },
-        ].map(s => (
-          <div key={s.label} style={{
-            background: 'var(--card-bg)', border: '1px solid var(--border-color, #eee)',
-            borderRadius: 14, padding: '16px 18px', textAlign: 'center',
-            boxShadow: '0 2px 10px rgba(0,0,0,0.05)'
-          }}>
-            <div style={{ fontSize: '1.6rem' }}>{s.icon}</div>
-            <div style={{ fontSize: '1.4rem', fontWeight: 900, color: s.color }}>{s.value}</div>
-            <div style={{ fontSize: '0.75rem', color: '#888', marginTop: 2 }}>{s.label}</div>
+    <div
+      className="min-h-screen bg-[#fff8ef] text-[#1e1b15] flex flex-col antialiased selection:bg-[#C20019] selection:text-white"
+      style={{ fontFamily: '"Plus Jakarta Sans", sans-serif' }}
+    >
+      {/* FIXED EDITORIAL HEADER */}
+      <header className="fixed top-0 left-0 right-0 z-50 bg-[#fff8ef]/95 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-b border-[#eee7dc]">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 h-20 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 sm:gap-4 cursor-pointer" onClick={() => navigate('/')}>
+            <BrandLogo size="md" />
+            <span className="hidden sm:inline-block font-mono text-[11px] uppercase tracking-widest px-2.5 py-1 rounded-full bg-[#faf3e8] border border-[#eee7dc] text-[#950010] font-bold">
+              Order Ledger
+            </span>
           </div>
-        ))}
-      </div>
 
-      {/* Filters */}
-      <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
-        <input
-          type="text" placeholder="Search by food name, customer, phone..."
-          value={search} onChange={e => setSearch(e.target.value)}
-          style={{
-            flex: '1 1 200px', padding: '10px 14px', borderRadius: 10,
-            border: '1.5px solid var(--border-color, #ddd)', background: 'var(--input-bg, #f9f9f9)',
-            color: 'var(--text-color)', fontSize: '0.9rem', outline: 'none',
-          }}
-        />
-        <select value={filterUser} onChange={e => setFilterUser(e.target.value)} style={{
-          padding: '10px 12px', borderRadius: 10, border: '1.5px solid var(--border-color, #ddd)',
-          background: 'var(--input-bg, #f9f9f9)', color: 'var(--text-color)', fontSize: '0.9rem', cursor: 'pointer',
-        }}>
-          {uniqueUsers.map(u => <option key={u} value={u}>{u === 'All' ? '👤 All Customers' : u}</option>)}
-        </select>
-      </div>
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            {lastUpdated && (
+              <span className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#d9e7c9] text-[#141e0c] font-mono text-[11px] font-bold">
+                <span className="w-2 h-2 rounded-full bg-[#3f4b35] animate-pulse" />
+                Synced {lastUpdated.toLocaleTimeString('en-IN')}
+              </span>
+            )}
 
-      {/* Table */}
-      {loading ? (
-        <div style={{ textAlign: 'center', padding: '60px 0' }}>
-          <div className="spinner-border" style={{ color: '#10b981', width: 40, height: 40 }} role="status" />
-          <p style={{ marginTop: 14, color: '#888' }}>Loading order details...</p>
+            <button
+              type="button"
+              onClick={() => navigate('/merchant/dashboard')}
+              className="px-3.5 py-2 rounded-xl bg-[#faf3e8] hover:bg-[#eee7dc] border border-[#eee7dc] text-[#191816] font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition"
+            >
+              <span className="material-symbols-outlined text-[16px]">storefront</span>
+              <span className="hidden sm:inline">Kitchen Terminal</span>
+            </button>
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => navigate('/admin/site-content')}
+                className="px-3.5 py-2 rounded-xl bg-[#faf3e8] hover:bg-[#eee7dc] border border-[#eee7dc] text-[#5d3f3d] font-mono text-xs font-bold uppercase tracking-wider hidden lg:flex items-center gap-1.5 cursor-pointer transition"
+              >
+                <span className="material-symbols-outlined text-[16px]">tune</span>
+                <span>Site Admin</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => fetchRecords(false)}
+              className="px-3.5 py-2 rounded-xl bg-[#191816] hover:bg-black text-white font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer border-0 transition"
+            >
+              <span className="material-symbols-outlined text-[16px]">sync</span>
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
-      ) : error ? (
-        <div style={{ textAlign: 'center', padding: '60px 20px', color: '#e23744' }}>
-          <div style={{ fontSize: '3rem' }}>⚠️</div>
-          <h4 style={{ marginTop: 12 }}>Could not load order details</h4>
-          <p style={{ fontSize: '0.9rem', color: '#888' }}>{error}</p>
-          <button onClick={() => fetchRecords(false)} style={{ marginTop: 10, padding: '8px 20px', borderRadius: 10, background: '#10b981', color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer' }}>Retry</button>
-        </div>
-      ) : (
-        <div style={{ background: 'var(--card-bg)', borderRadius: 18, overflow: 'hidden', border: '1px solid var(--border-color, #eee)', boxShadow: '0 2px 16px rgba(0,0,0,0.07)' }}>
-          {filtered.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '60px 20px', color: '#888' }}>
-              <div style={{ fontSize: '3rem' }}>🧾</div>
-              <h4 style={{ marginTop: 12, color: 'var(--text-color)' }}>No paid orders yet</h4>
-              <p style={{ fontSize: '0.88rem' }}>Order details will appear here after customers complete payment.</p>
+      </header>
+
+      {/* MAIN CONTENT */}
+      <main className="max-w-[1440px] w-full mx-auto px-4 sm:px-8 pt-28 pb-16 flex-1 space-y-7">
+        {/* HERO BANNER */}
+        <section className="bg-white rounded-3xl border border-[#eee7dc] p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-1.5">
+            <span className="font-mono text-[11px] uppercase tracking-widest text-[#C20019] font-bold">
+              Zayka Dispatch &amp; Billing Registry
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-serif font-bold text-[#191816] tracking-tight">
+              Merchant Order Management
+            </h1>
+            <p className="text-xs sm:text-sm text-[#5d3f3d]">
+              Manage order preparation, awaiting courier pickups, live transit assignments, and verified revenue.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => navigate('/admin/coupons')}
+              className="px-4 py-2.5 rounded-xl bg-[#faf3e8] hover:bg-[#eee7dc] border border-[#eee7dc] text-xs font-mono font-bold uppercase tracking-wider text-[#191816] flex items-center gap-1.5 cursor-pointer transition"
+            >
+              <span className="material-symbols-outlined text-[16px] text-[#C20019]">confirmation_number</span>
+              <span>Manage Coupons</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="px-4 py-2.5 rounded-xl bg-[#C20019] hover:bg-[#950010] text-white text-xs font-mono font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer border-0 shadow-sm transition"
+            >
+              <span className="material-symbols-outlined text-[16px]">print</span>
+              <span>Print Ledger</span>
+            </button>
+          </div>
+        </section>
+
+        {/* KPI CARDS */}
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-white p-5 rounded-2xl border border-[#eee7dc] shadow-sm flex items-center justify-between">
+            <div>
+              <span className="font-mono text-[11px] uppercase tracking-wider text-[#70675E]">
+                Total Line Items
+              </span>
+              <div
+                className="text-3xl font-bold text-[#191816] mt-1"
+                style={{ fontFamily: '"Space Grotesk", sans-serif' }}
+              >
+                {normalizedRecords.length}
+              </div>
+              <span className="text-xs text-[#70675E]">Recorded order lines</span>
             </div>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
-                <thead>
-                  <tr style={{ background: 'var(--header-bg, #f5f5f5)', borderBottom: '2px solid var(--border-color, #eee)' }}>
-                    {['#', 'Customer Info', 'Item', 'Qty & Price', 'Total', 'Delivery Address', 'Payment', 'Order Status Action', 'Ordered At'].map(h => (
-                      <th key={h} style={{ padding: '12px 14px', textAlign: 'left', fontWeight: 700, color: 'var(--text-color)', whiteSpace: 'nowrap', fontSize: '0.76rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map((r, i) => {
-                    const isNew = newIds.has(r.id || r.ID);
-                    const recId = r.id || r.ID;
-                    const uPrice = r.unitPrice  || r.unit_price  || r.UNIT_PRICE;
-                    const tPrice = r.totalPrice || r.total_price || r.TOTAL_PRICE;
-                    const gTotal = r.grandTotal || r.grand_total || r.GRAND_TOTAL;
-                    const pDate   = r.paymentDate   || r.payment_date   || r.PAYMENT_DATE;
-                    const userName = r.uname || r.UNAME;
-                    const address = r.deliveryAddress || r.delivery_address || 'Standard Delivery';
-                    const phone = r.phoneNumber || r.phone_number || 'N/A';
-                    const payMethod = r.paymentMethod || r.payment_method || 'Online';
-                    const currentStatus = r.orderStatus || r.order_status || r.paymentStatus || 'PAID';
+            <div className="w-12 h-12 rounded-2xl bg-[#faf3e8] border border-[#eee7dc] flex items-center justify-center text-[#950010]">
+              <span className="material-symbols-outlined text-2xl">receipt_long</span>
+            </div>
+          </div>
 
-                    return (
-                      <tr key={recId || i}
-                        style={{ borderBottom: '1px solid var(--border-color, #f0f0f0)', background: isNew ? 'rgba(33,164,71,0.1)' : i % 2 === 0 ? 'transparent' : 'rgba(0,0,0,0.013)', transition: 'background 0.4s' }}
+          <div className="bg-white p-5 rounded-2xl border border-[#eee7dc] shadow-sm flex items-center justify-between">
+            <div>
+              <span className="font-mono text-[11px] uppercase tracking-wider text-[#70675E]">
+                Today&apos;s Orders
+              </span>
+              <div
+                className="text-3xl font-bold text-[#C20019] mt-1"
+                style={{ fontFamily: '"Space Grotesk", sans-serif' }}
+              >
+                {todayCount}
+              </div>
+              <span className="text-xs text-[#70675E]">Active today</span>
+            </div>
+            <div className="w-12 h-12 rounded-2xl bg-[#C20019]/10 flex items-center justify-center text-[#C20019]">
+              <span className="material-symbols-outlined text-2xl">today</span>
+            </div>
+          </div>
+
+          <div className="bg-white p-5 rounded-2xl border border-[#eee7dc] shadow-sm flex items-center justify-between">
+            <div>
+              <span className="font-mono text-[11px] uppercase tracking-wider text-[#70675E]">
+                Transactions
+              </span>
+              <div
+                className="text-3xl font-bold text-[#191816] mt-1"
+                style={{ fontFamily: '"Space Grotesk", sans-serif' }}
+              >
+                {uniquePayments}
+              </div>
+              <span className="text-xs text-[#70675E]">Checkout sessions</span>
+            </div>
+            <div className="w-12 h-12 rounded-2xl bg-[#faf3e8] border border-[#eee7dc] flex items-center justify-center text-[#5d3f3d]">
+              <span className="material-symbols-outlined text-2xl">point_of_sale</span>
+            </div>
+          </div>
+
+          <div className="bg-white p-5 rounded-2xl border border-[#eee7dc] shadow-sm flex items-center justify-between">
+            <div>
+              <span className="font-mono text-[11px] uppercase tracking-wider text-[#70675E]">
+                Total Revenue
+              </span>
+              <div
+                className="text-3xl font-bold text-[#3f4b35] mt-1"
+                style={{ fontFamily: '"Space Grotesk", sans-serif' }}
+              >
+                ₹{Math.round(totalRevenue).toLocaleString('en-IN')}
+              </div>
+              <span className="text-xs text-[#3f4b35] font-medium">Excludes cancelled orders</span>
+            </div>
+            <div className="w-12 h-12 rounded-2xl bg-[#d9e7c9]/70 flex items-center justify-center text-[#3f4b35]">
+              <span className="material-symbols-outlined text-2xl">payments</span>
+            </div>
+          </div>
+        </section>
+
+        {/* FILTER BAR & STATUS TABS */}
+        <section className="bg-white rounded-3xl border border-[#eee7dc] p-5 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { value: 'ALL', label: `All (${statusCounts.ALL})` },
+              ...STATUS_OPTIONS.map((opt) => ({
+                value: opt.value,
+                label: `${opt.label} (${statusCounts[opt.value] || 0})`,
+              })),
+            ].map((tab) => (
+              <button
+                key={tab.value}
+                type="button"
+                onClick={() => setStatusFilter(tab.value)}
+                className={`px-3.5 py-2 rounded-xl font-mono text-[11px] font-bold uppercase tracking-wider cursor-pointer transition border ${
+                  statusFilter === tab.value
+                    ? 'bg-[#191816] text-white border-[#191816] shadow-sm'
+                    : 'bg-[#faf3e8] text-[#5d3f3d] border-[#eee7dc] hover:bg-[#f4ede2]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1 flex items-center">
+              <span className="material-symbols-outlined text-[18px] text-[#70675E] absolute left-3.5 pointer-events-none">
+                search
+              </span>
+              <input
+                type="text"
+                placeholder="Search by order #, food name, customer, phone, or courier..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#faf3e8] border border-[#eee7dc] focus:border-[#191816] text-sm text-[#191816] outline-none transition"
+              />
+            </div>
+
+            <select
+              aria-label="Filter by customer"
+              value={filterUser}
+              onChange={(e) => setFilterUser(e.target.value)}
+              className="px-4 py-2.5 rounded-xl bg-[#faf3e8] border border-[#eee7dc] text-sm font-medium text-[#191816] outline-none cursor-pointer"
+            >
+              {uniqueUsers.map((u) => (
+                <option key={u} value={u}>
+                  {u === 'All' ? 'All Customers' : u}
+                </option>
+              ))}
+            </select>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="px-4 py-2.5 rounded-xl bg-[#ffdad6] text-[#930010] font-mono text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1 cursor-pointer border-0"
+              >
+                <span className="material-symbols-outlined text-[15px]">close</span>
+                <span>Reset</span>
+              </button>
+            )}
+          </div>
+        </section>
+
+        {/* DATA STATES & LEDGER */}
+        {loading ? (
+          <div className="bg-white rounded-3xl border border-[#eee7dc] p-14 text-center space-y-3 shadow-sm">
+            <div className="w-9 h-9 border-4 border-[#C20019] border-t-transparent rounded-full animate-spin mx-auto" />
+            <p className="font-mono text-xs uppercase tracking-wider text-[#70675E]">
+              Loading order ledger...
+            </p>
+          </div>
+        ) : error ? (
+          <div className="bg-white rounded-3xl border border-[#e6bdb9] p-12 text-center space-y-3 shadow-sm">
+            <span className="material-symbols-outlined text-5xl text-[#C20019]">error_outline</span>
+            <h3 className="font-serif text-xl font-bold text-[#191816]">Could not load order details</h3>
+            <p className="text-sm text-[#70675E] max-w-md mx-auto">{error}</p>
+            <button
+              type="button"
+              onClick={() => fetchRecords(false)}
+              className="px-6 py-2.5 rounded-xl bg-[#C20019] hover:bg-[#950010] text-white font-mono text-xs font-bold uppercase tracking-wider cursor-pointer border-0"
+            >
+              Retry Sync
+            </button>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="bg-white rounded-3xl border border-[#eee7dc] p-14 text-center space-y-3 shadow-sm">
+            <span className="material-symbols-outlined text-5xl text-[#B8B3A8]">receipt_long</span>
+            <h3 className="font-serif text-xl font-bold text-[#191816]">
+              {hasActiveFilters ? 'No matching orders found' : 'No paid orders yet'}
+            </h3>
+            <p className="text-sm text-[#70675E]">
+              {hasActiveFilters
+                ? 'Try clearing your search or status filter.'
+                : 'Order details will appear here automatically once customers complete checkout.'}
+            </p>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="px-5 py-2.5 rounded-xl bg-[#191816] text-white font-mono text-xs font-bold uppercase tracking-wider cursor-pointer border-0"
+              >
+                Show All Orders
+              </button>
+            )}
+          </div>
+        ) : !isMobile ? (
+            /* DESKTOP TABLE */
+            <section className="bg-white rounded-3xl border border-[#eee7dc] shadow-sm overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-sm">
+                  <thead>
+                    <tr className="bg-[#faf3e8] border-b border-[#eee7dc]">
+                      {[
+                        'Order',
+                        'Customer',
+                        'Item',
+                        'Qty & Price',
+                        'Total',
+                        'Delivery Address',
+                        'Payment & Courier',
+                        'Order Status Action',
+                        'Ordered At',
+                      ].map((h) => (
+                        <th
+                          key={h}
+                          className="px-4 py-3.5 text-left font-mono text-[11px] font-bold uppercase tracking-wider text-[#5d3f3d] whitespace-nowrap"
+                        >
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#eee7dc]">
+                    {filtered.map((row, idx) => {
+                      const isNew = newIds.has(row.id);
+                      const statusMeta = STATUS_META[row.orderStatus] || STATUS_OPTIONS[0];
+                      const formattedDate = safeDate(row.paymentDate);
+
+                      return (
+                        <tr
+                          key={row.id || idx}
+                          className={`transition-colors ${
+                            isNew ? 'bg-[#d9e7c9]/35' : 'hover:bg-[#fff8ef]/70'
+                          }`}
+                        >
+                          <td className="px-4 py-3.5 whitespace-nowrap">
+                            <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-[#faf3e8] border border-[#eee7dc] text-[#950010]">
+                              #{row.id}
+                            </span>
+                            {isNew && (
+                              <span className="ml-1.5 font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#3f4b35] text-white uppercase">
+                                NEW
+                              </span>
+                            )}
+                          </td>
+
+                          <td className="px-4 py-3.5">
+                            <div className="font-bold text-[#191816]">{row.uname}</div>
+                            {row.phoneNumber ? (
+                              <a
+                                href={`tel:${row.phoneNumber}`}
+                                className="inline-flex items-center gap-1 text-xs font-mono text-[#70675E] hover:text-[#C20019] no-underline mt-0.5"
+                              >
+                                <span className="material-symbols-outlined text-[13px]">call</span>
+                                <span>{row.phoneNumber}</span>
+                              </a>
+                            ) : (
+                              <span className="text-xs font-mono text-[#B8B3A8]">No phone</span>
+                            )}
+                          </td>
+
+                          <td className="px-4 py-3.5 font-semibold text-[#191816] max-w-[180px]">
+                            {row.fname}
+                          </td>
+
+                          <td className="px-4 py-3.5 font-mono text-xs text-[#5d3f3d] whitespace-nowrap">
+                            ×{row.qty} @ ₹{row.unitPrice != null ? Number(row.unitPrice).toFixed(0) : '—'}
+                          </td>
+
+                          <td className="px-4 py-3.5 font-mono font-bold text-[#3f4b35] whitespace-nowrap">
+                            ₹
+                            {row.totalPrice != null
+                              ? Number(row.totalPrice).toFixed(0)
+                              : row.grandTotal != null
+                              ? Number(row.grandTotal).toFixed(0)
+                              : '—'}
+                          </td>
+
+                          <td className="px-4 py-3.5 text-xs text-[#5d3f3d] max-w-[220px]">
+                            <div className="flex items-start gap-1.5">
+                              <span className="material-symbols-outlined text-[15px] text-[#C20019] shrink-0 mt-0.5">
+                                location_on
+                              </span>
+                              <span className="break-words">{row.deliveryAddress}</span>
+                            </div>
+                          </td>
+
+                          <td className="px-4 py-3.5 space-y-1.5 whitespace-nowrap">
+                            <div>
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#faf3e8] border border-[#eee7dc] text-[#191816] font-mono text-[11px] font-bold">
+                                <span className="material-symbols-outlined text-[13px] text-[#3f4b35]">
+                                  credit_card
+                                </span>
+                                {row.paymentMethod}
+                              </span>
+                            </div>
+                            <div className="font-mono text-[11px] text-[#70675E] flex items-center gap-1">
+                              <span className="material-symbols-outlined text-[13px]">two_wheeler</span>
+                              <span>{row.driverUname ? row.driverUname : 'Unassigned'}</span>
+                            </div>
+                          </td>
+
+                          <td className="px-4 py-3.5 whitespace-nowrap">
+                            <select
+                              aria-label={`Order status for #${row.id}`}
+                              value={row.orderStatus}
+                              onChange={(e) => updateStatus(row.id, e.target.value)}
+                              className={`px-3 py-1.5 rounded-xl font-mono text-[11px] font-bold uppercase tracking-wider border cursor-pointer outline-none ${statusMeta.badgeClass}`}
+                            >
+                              {STATUS_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value} className="bg-white text-[#191816]">
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+
+                          <td className="px-4 py-3.5 font-mono text-xs text-[#70675E] whitespace-nowrap">
+                            {formattedDate
+                              ? formattedDate.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+                              : '—'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-[#faf3e8] border-t border-[#eee7dc]">
+                      <td
+                        colSpan={4}
+                        className="px-4 py-3.5 text-right font-mono text-xs font-bold uppercase tracking-wider text-[#5d3f3d]"
                       >
-                        <td style={{ padding: '12px 14px', fontWeight: 700, color: '#10b981' }}>
-                          #{recId} {isNew && <span style={{ fontSize: '0.65rem', background: '#21a447', color: '#fff', padding: '2px 5px', borderRadius: 8, marginLeft: 4 }}>NEW</span>}
-                        </td>
-                        <td style={{ padding: '12px 14px' }}>
-                          <div style={{ fontWeight: 700, color: 'var(--text-color)' }}>{userName}</div>
-                          <div style={{ fontSize: '0.75rem', color: '#888' }}>📞 {phone}</div>
-                        </td>
-                        <td style={{ padding: '12px 14px', fontWeight: 600, color: 'var(--text-color)' }}>
-                          {r.fname || r.FNAME}
-                        </td>
-                        <td style={{ padding: '12px 14px', color: 'var(--text-muted, #888)' }}>
-                          ×{r.qty || r.QTY} @ ₹{uPrice != null ? Number(uPrice).toFixed(0) : '—'}
-                        </td>
-                        <td style={{ padding: '12px 14px', fontWeight: 800, color: '#10b981' }}>
-                          ₹{tPrice != null ? Number(tPrice).toFixed(0) : (gTotal != null ? Number(gTotal).toFixed(0) : '—')}
-                        </td>
-                        <td style={{ padding: '12px 14px', fontSize: '0.8rem', maxWidth: '200px' }}>
-                          <span style={{ color: 'var(--text-color)', display: 'block', wordBreak: 'break-word' }}>📍 {address}</span>
-                        </td>
-                        <td style={{ padding: '12px 14px' }}>
-                          <span style={{ background: 'rgba(16,185,129,0.15)', color: '#10b981', padding: '3px 9px', borderRadius: 8, fontWeight: 700, fontSize: '0.78rem' }}>
-                            💳 {payMethod}
-                          </span>
-                        </td>
-                        <td style={{ padding: '12px 14px' }}>
-                          <select 
-                            value={currentStatus} 
-                            onChange={(e) => updateStatus(recId, e.target.value)}
-                            style={{ 
-                              padding: '6px 10px', 
-                              borderRadius: '8px', 
-                              fontWeight: '700', 
-                              fontSize: '0.8rem',
-                              cursor: 'pointer',
-                              border: '1.5px solid #10b981',
-                              backgroundColor: currentStatus === 'DELIVERED' ? '#d1fae5' : currentStatus === 'READY_FOR_PICKUP' ? '#d9e7c9' : currentStatus === 'PREPARING' ? '#fef3c7' : currentStatus === 'OUT_FOR_DELIVERY' ? '#e0e7ff' : '#f3f4f6',
-                              color: currentStatus === 'DELIVERED' ? '#047857' : currentStatus === 'READY_FOR_PICKUP' ? '#141e0c' : currentStatus === 'PREPARING' ? '#b45309' : currentStatus === 'OUT_FOR_DELIVERY' ? '#4338ca' : '#374151'
-                            }}
-                          >
-                            <option value="PAID">PAID 💵</option>
-                            <option value="PREPARING">PREPARING 🍳</option>
-                            <option value="READY_FOR_PICKUP">AWAITING COURIER PICKUP 📦</option>
-                            <option value="OUT_FOR_DELIVERY">OUT FOR DELIVERY 🛵</option>
-                            <option value="DELIVERED">DELIVERED ✅</option>
-                            <option value="CANCELLED">CANCELLED ❌</option>
-                          </select>
-                        </td>
-                        <td style={{ padding: '12px 14px', color: '#888', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
-                          {(() => { const d = safeDate(pDate); return d ? d.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—'; })()}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-                <tfoot>
-                  <tr style={{ background: 'var(--header-bg, #f5f5f5)', borderTop: '2px solid var(--border-color)' }}>
-                    <td colSpan={4} style={{ padding: '12px 14px', fontWeight: 800, color: 'var(--text-color)', textAlign: 'right' }}>
-                      TOTAL REVENUE ({filtered.length} items):
-                    </td>
-                    <td style={{ padding: '12px 14px', fontWeight: 900, fontSize: '1.05rem', color: '#10b981' }}>₹{filtered.reduce((s,r)=>s+Number(r.totalPrice || r.total_price || 0),0).toFixed(2)}</td>
+                        Filtered Total ({filtered.length} items):
+                      </td>
+                      <td
+                        className="px-4 py-3.5 font-mono text-base font-bold text-[#3f4b35] whitespace-nowrap"
+                        style={{ fontFamily: '"Space Grotesk", sans-serif' }}
+                      >
+                        ₹{filteredRevenue.toFixed(2)}
+                      </td>
+                      <td colSpan={4} />
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </section>
+        ) : (
+            /* MOBILE CARDS */
+            <section className="space-y-4">
+              {filtered.map((row, idx) => {
+                const statusMeta = STATUS_META[row.orderStatus] || STATUS_OPTIONS[0];
+                const formattedDate = safeDate(row.paymentDate);
 
-                    <td colSpan={4} />
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
+                return (
+                  <article
+                    key={row.id || idx}
+                    className="bg-white rounded-2xl border border-[#eee7dc] p-5 shadow-sm space-y-3.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded bg-[#faf3e8] border border-[#eee7dc] text-[#950010]">
+                            #{row.id}
+                          </span>
+                          <span className="font-mono text-[11px] text-[#70675E]">
+                            {formattedDate
+                              ? formattedDate.toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })
+                              : '—'}
+                          </span>
+                        </div>
+                        <h3 className="font-bold text-base text-[#191816] mt-1.5">
+                          {row.fname} × {row.qty}
+                        </h3>
+                      </div>
+
+                      <div className="text-right">
+                        <div
+                          className="text-lg font-bold text-[#3f4b35]"
+                          style={{ fontFamily: '"Space Grotesk", sans-serif' }}
+                        >
+                          ₹{row.totalPrice != null ? Number(row.totalPrice).toFixed(0) : '—'}
+                        </div>
+                        <span className="font-mono text-[10px] uppercase text-[#70675E]">
+                          {row.paymentMethod}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="bg-[#faf3e8] rounded-xl p-3 border border-[#eee7dc] text-xs text-[#5d3f3d] space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-[#191816]">{row.uname}</span>
+                        {row.phoneNumber && (
+                          <a href={`tel:${row.phoneNumber}`} className="font-mono text-[#C20019] no-underline font-bold">
+                            {row.phoneNumber}
+                          </a>
+                        )}
+                      </div>
+                      <div className="flex items-start gap-1.5">
+                        <span className="material-symbols-outlined text-[15px] text-[#C20019] shrink-0">
+                          location_on
+                        </span>
+                        <span>{row.deliveryAddress}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 pt-1 border-t border-[#eee7dc] font-mono text-[11px]">
+                        <span className="material-symbols-outlined text-[14px]">two_wheeler</span>
+                        <span>Courier: {row.driverUname || 'Unassigned'}</span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#70675E] mb-1">
+                        Fulfillment Status
+                      </label>
+                      <select
+                        aria-label={`Mobile order status for #${row.id}`}
+                        value={row.orderStatus}
+                        onChange={(e) => updateStatus(row.id, e.target.value)}
+                        className={`w-full px-3 py-2.5 rounded-xl font-mono text-xs font-bold uppercase tracking-wider border cursor-pointer outline-none ${statusMeta.badgeClass}`}
+                      >
+                        {STATUS_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value} className="bg-white text-[#191816]">
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </article>
+                );
+              })}
+            </section>
+        )}
+      </main>
     </div>
   );
 }
