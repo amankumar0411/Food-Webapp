@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import toast from 'react-hot-toast';
 import LoginMobile from './auth/LoginMobile';
@@ -7,6 +7,9 @@ import LoginDesktop from './auth/LoginDesktop';
 
 function Login({ syncAuth }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  // Where to go after login: the page that asked for sign-in (e.g. a menu), else home
+  const returnTo = location.state?.from || '/';
   const [creds, setCreds] = useState({ uname: "", pass: "" });
   const [phoneNumber, setPhoneNumber] = useState("98450 12345");
   const [otpSent, setOtpSent] = useState(false);
@@ -99,7 +102,7 @@ function Login({ syncAuth }) {
 
         if (syncAuth) syncAuth();
         toast.success(`Welcome to the Zayka Guild, ${name || username}! 🌿`);
-        navigate('/');
+        navigate(returnTo);
       })
       .catch((err) => {
         toast.dismiss(loadingToast);
@@ -133,7 +136,7 @@ function Login({ syncAuth }) {
         if (rLower === "admin" || rLower === "merchant") {
           navigate("/foodlist");
         } else {
-          navigate("/");
+          navigate(returnTo);
         }
       })
       .catch((err) => {

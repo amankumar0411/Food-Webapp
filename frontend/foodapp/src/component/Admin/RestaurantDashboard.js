@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import BrandLogo from '../common/BrandLogo';
 import { useNavigate } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import toast from 'react-hot-toast';
@@ -559,10 +560,7 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
           <div className="max-w-[1440px] mx-auto px-10 h-20 flex items-center justify-between gap-6">
             {/* Logo */}
             <div className="flex items-center gap-8 shrink-0 cursor-pointer" onClick={() => navigate('/')}>
-              <div className="flex items-center gap-1.5">
-                <span className="text-2xl font-bold tracking-tight text-[#191816]" style={{ fontFamily: '"Space Grotesk", sans-serif' }}>ZAYKA</span>
-                <span className="w-2.5 h-2.5 rounded-full bg-[#950010] inline-block"></span>
-              </div>
+              <BrandLogo size="md" />
               <span className="text-xs font-mono tracking-widest text-[#5d3f3d] uppercase hidden xl:inline">KITCHEN TERMINAL #04</span>
             </div>
 
@@ -630,7 +628,7 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
                       <span className="material-symbols-outlined text-base">store</span> Register New Kitchen
                     </button>
                     <button
-                      onClick={() => { setIsProfileMenuOpen(false); navigate('/foodlistclient'); }}
+                      onClick={() => { setIsProfileMenuOpen(false); navigate('/'); }}
                       className="w-full text-left px-4 py-2 text-xs text-[#1e1b15] hover:bg-[#faf3e8] flex items-center gap-2"
                     >
                       <span className="material-symbols-outlined text-base">restaurant</span> View Patron Food Menu
@@ -653,10 +651,9 @@ export default function RestaurantDashboard({ searchQuery: initialSearchQuery = 
             1B. MOBILE HEADER
         ───────────────────────────────────────────────────────────── */
         <header className="fixed top-0 inset-x-0 z-50 bg-[#fff8ef]/95 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-b border-[#eee7dc] px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2" onClick={() => navigate('/')}>
-            <span className="text-xl font-bold tracking-tight text-[#191816]" style={{ fontFamily: '"Space Grotesk", sans-serif' }}>ZAYKA</span>
-            <span className="w-2 h-2 rounded-full bg-[#950010] inline-block"></span>
-            <span className="text-[10px] font-mono text-[#8E9982] ml-1 uppercase">HUB #04</span>
+          <span className="text-[10px] font-mono text-[#8E9982] uppercase">HUB #04</span>
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+            <BrandLogo size="sm" />
           </div>
           <div className="flex items-center gap-2">
             <button

@@ -13,6 +13,7 @@
 }
 
 .stitch-header-inner {
+  position: relative;
   max-width: 600px;
   margin: 0 auto;
   display: flex;
@@ -211,4 +212,19 @@
 .stitch-offers-main {
   font-size: 11px;
   font-weight: 900;
+}
+/* Brand logo is always centred in the top bar */
+.stitch-brand-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+}
+
+/* On narrow screens only the location icon is shown on the left so it never runs into the centred logo */
+@media (max-width: 640px) {
+  .stitch-loc-info {
+    display: none;
+  }
 }

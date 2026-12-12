@@ -14,7 +14,6 @@ import AdminOrders from './component/Admin/AdminOrders';
 import AdminOrderDtls from './component/Admin/AdminOrderDtls';
 // CLIENT COMPONENTS
 import NavClient from './component/Client/NavClient';
-import FoodListClient from './component/Client/FoodListClient';
 import AddOrder from './component/Client/AddOrder';
 import Billing from './component/Client/Billing';
 import Register from './component/Client/Register';
@@ -64,7 +63,6 @@ function App() {
   const [role, setRole] = useState(localStorage.getItem("role"));
 
   const isMerchantOrAdmin = auth && role && (role.toLowerCase() === "admin" || role.toLowerCase() === "merchant");
-  const isDriver = auth && role && (role.toLowerCase() === "driver");
 
   // Function to sync auth state from other components
   const syncAuth = () => {
@@ -207,12 +205,6 @@ function App() {
             </>
           )}
 
-          {/* 3. CLIENT-ONLY ROUTES */}
-          {(auth && !isMerchantOrAdmin && !isDriver) && (
-            <>
-              <Route path="/foodlistclient" element={<FoodListClient searchQuery={searchQuery} />} />
-            </>
-          )}
 
           {/* Fallback to Home */}
           <Route path="*" element={<Navigate to="/" />} />

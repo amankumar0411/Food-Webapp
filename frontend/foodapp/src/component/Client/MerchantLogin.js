@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import BrandLogo from '../common/BrandLogo';
 import { useNavigate } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import toast from 'react-hot-toast';
@@ -218,23 +219,14 @@ function MerchantLogin({ syncAuth }) {
       
       {/* ── STICKY HEADER ────────────────────────────────────────────────────── */}
       <header className="sticky top-0 z-40 bg-[#FAF3E8]/95 backdrop-blur-md border-b border-[#E8E1D5] transition-colors">
-        <div className="max-w-7xl mx-auto px-4 md:px-6 h-16 md:h-20 flex items-center justify-between gap-4 md:gap-6">
-          {/* Brand Logo */}
-          <div className="flex items-center gap-8 shrink-0">
-            <a 
-              className="group flex items-center gap-1.5 cursor-pointer" 
-              href="/" 
-              onClick={(e) => { e.preventDefault(); navigate('/'); }}
-            >
-              <span className="text-xl md:text-2xl font-bold tracking-tighter uppercase font-serif text-[#C20019] group-hover:text-[#950010] transition-colors">
-                ZAYKA
-              </span>
-              <span className="w-2 h-2 rounded-full bg-[#C20019] mb-1"></span>
-            </a>
+        <div className="relative max-w-7xl mx-auto px-4 md:px-6 h-16 md:h-20 flex items-center justify-between gap-4 md:gap-6">
+          {/* Brand Logo: centred on phones, left on larger screens */}
+          <div className="flex items-center gap-8 shrink-0 max-md:absolute max-md:left-1/2 max-md:-translate-x-1/2">
+            <BrandLogo size="md" />
           </div>
 
           {/* Header Action */}
-          <div className="flex items-center gap-4 shrink-0">
+          <div className="hidden md:flex items-center gap-4 shrink-0">
             <button
               onClick={() => navigate('/merchant/register')}
               className="text-xs font-bold uppercase tracking-wider text-[#191816] hover:text-[#C20019] transition-colors cursor-pointer"
@@ -606,11 +598,8 @@ function MerchantLogin({ syncAuth }) {
       {/* ── FOOTER ───────────────────────────────────────────────────────────── */}
       <footer className="mt-16 md:mt-20 border-t border-[#E8E1D5] bg-[#F3EAD8]/60 pt-10 pb-16 text-[#191816]">
         <div className="max-w-7xl mx-auto px-4 md:px-6 text-center space-y-3">
-          <div className="flex items-center justify-center gap-1.5">
-            <span className="text-xl font-bold tracking-tighter uppercase font-serif text-[#C20019]">
-              ZAYKA
-            </span>
-            <span className="w-1.5 h-1.5 rounded-full bg-[#C20019] mb-0.5"></span>
+          <div className="flex items-center justify-center">
+            <BrandLogo size="md" />
           </div>
           <p className="text-xs text-[#7A766F] max-w-sm mx-auto">
             Authorized merchant and kitchen staff terminal access only.

@@ -1,4 +1,5 @@
 import React from 'react';
+import BrandLogo from '../../common/BrandLogo';
 
 function DesktopNavbarAndModeBar({
   desktopTab,
@@ -19,23 +20,10 @@ function DesktopNavbarAndModeBar({
         <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between gap-6">
           {/* Brand Logo & Location */}
           <div className="flex items-center gap-8 shrink-0">
-            <a 
-              className="group flex items-center gap-1.5 shrink-0 cursor-pointer" 
-              href="/"
-              onClick={(e) => { e.preventDefault(); navigate('/'); }}
-            >
-              <span className="text-2xl font-bold tracking-tighter uppercase font-serif text-crimson group-hover:text-crimson-dark transition-colors">
-                ZAYKA
-              </span>
-              <span className="w-2 h-2 rounded-full bg-crimson mb-1"></span>
-            </a>
+            <BrandLogo size="md" />
 
             {/* Location Selector Card */}
-            <button 
-              aria-label="Select delivery address" 
-              className="hidden lg:flex items-center gap-2.5 text-left text-xs tracking-tight group hover:bg-oat-200/50 py-1.5 px-3.5 rounded-2xl border border-sandborder transition-all cursor-pointer"
-              onClick={() => navigate('/foodlistclient')}
-            >
+            <div className="hidden lg:flex items-center gap-2.5 text-left text-xs tracking-tight py-1.5 px-3.5 rounded-2xl border border-sandborder">
               <svg className="w-4 h-4 text-crimson shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path>
                 <path d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path>
@@ -43,13 +31,13 @@ function DesktopNavbarAndModeBar({
               <div>
                 <div className="font-bold flex items-center gap-1 text-ink uppercase tracking-wider text-[11px]">
                   <span>Indiranagar, Bengaluru</span>
-                  <svg className="w-3.5 h-3.5 text-ink-muted group-hover:translate-y-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-3.5 h-3.5 text-ink-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path d="M19 9l-7 7-7-7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path>
                   </svg>
                 </div>
                 <span className="text-ink-muted text-[11px] block truncate max-w-[180px]">12th Main, HAL 2nd Stage</span>
               </div>
-            </button>
+            </div>
           </div>
 
           {/* Search Bar with Mic Icon */}
@@ -178,23 +166,6 @@ function DesktopNavbarAndModeBar({
             </button>
           </div>
 
-          {/* Right Filter Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0 custom-scrollbar">
-            <button 
-              className="px-4 py-1.5 rounded-full bg-ink text-white text-xs font-bold tracking-wide shrink-0 shadow-sm cursor-pointer hover:bg-black transition-colors"
-              onClick={() => navigate('/foodlistclient')}
-              type="button"
-            >
-              All
-            </button>
-            <button 
-              className="px-3.5 py-1.5 rounded-full bg-white border border-sandborder hover:border-ink-soft text-ink-soft text-xs font-semibold tracking-wide shrink-0 transition-colors cursor-pointer"
-              onClick={() => navigate('/foodlistclient')}
-              type="button"
-            >
-              Fast Delivery (&lt;25 mins)
-            </button>
-          </div>
         </div>
       </div>
     </div>

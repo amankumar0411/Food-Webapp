@@ -102,7 +102,7 @@ function Account() {
   // Reorder Handler: Adds items from past order into active cart
   const handleReorder = (order) => {
     if (!order || !order.fid) {
-      navigate('/foodlistclient');
+      navigate('/');
       return;
     }
     const payload = {

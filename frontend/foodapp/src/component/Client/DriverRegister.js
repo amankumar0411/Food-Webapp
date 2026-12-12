@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import BrandLogo from '../common/BrandLogo';
 import { useNavigate } from 'react-router-dom';
 import Particles from '../common/Particles';
 import axiosInstance from '../../api/axiosInstance';
@@ -51,6 +52,10 @@ function DriverRegister() {
                     alphaParticles={true}
                     disableRotation={false}
                 />
+            </div>
+
+            <div className="absolute top-5 left-1/2 -translate-x-1/2 lg:left-6 lg:translate-x-0" style={{ zIndex: 3 }}>
+                <BrandLogo size="lg" />
             </div>
 
             <div className="container p-5 shadow-sm" style={{ 

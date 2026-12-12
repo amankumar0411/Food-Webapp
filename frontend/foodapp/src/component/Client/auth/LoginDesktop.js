@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import BrandLogo from '../../common/BrandLogo';
 
 function LoginDesktop({
   creds,
@@ -48,13 +49,7 @@ function LoginDesktop({
           
           {/* Brand Logo Header */}
           <div className="mb-8 flex justify-center cursor-pointer" onClick={() => navigate('/')}>
-            <a aria-label="Zayka Home" className="transition-opacity hover:opacity-85" href="/" onClick={(e) => { e.preventDefault(); navigate('/'); }}>
-              <img 
-                alt="ZAYKA" 
-                className="h-10 sm:h-11 w-auto object-contain" 
-                src="https://lh3.googleusercontent.com/aida-public/AB6AXuDcT_q2WDbmMjwBYHyz8whBDj376WevnCepybf3xXPuwAQp7LKWNT_9lcWcB-0Aelswk3Zqo0CTnxrR8I4RFvvitoKpbAMt5CsxSzTzDpitxWII0HfFbw67kVpsMTEm3OhI-3Ye6OLTVLDCDzW5Zbapr0O28GpVqhfgJ9NEH2dvHrrUPW_s0nAPABkhK2sqi6wU_HFpR0eGKgIo1nLev0ZxTMG6TeydDv7QOF27oThmL3dN7x3mXfFMRJDjRxcdcZc6YA"
-              />
-            </a>
+            <BrandLogo size="lg" />
           </div>
 
           {/* Welcome Header */}

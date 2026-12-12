@@ -6,6 +6,8 @@ public class MatchedItemDTO {
     private Double qty;
     private Double unitPrice;
     private Double totalPrice;
+    private String imageUrl;
+    private Boolean isVeg;
 
     public MatchedItemDTO() {}
 
@@ -29,6 +31,10 @@ public class MatchedItemDTO {
     public Double getUnitPrice() { return unitPrice; }
     public void setUnitPrice(Double unitPrice) { this.unitPrice = unitPrice; }
 
+    public String getImageUrl() { return imageUrl; }
+    public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
+    public Boolean getIsVeg() { return isVeg; }
+    public void setIsVeg(Boolean isVeg) { this.isVeg = isVeg; }
     public Double getTotalPrice() { return totalPrice; }
     public void setTotalPrice(Double totalPrice) { this.totalPrice = totalPrice; }
 }

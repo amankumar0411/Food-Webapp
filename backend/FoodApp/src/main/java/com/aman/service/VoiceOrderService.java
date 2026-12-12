@@ -71,7 +71,8 @@ public class VoiceOrderService {
             Food matchedFood = FuzzyMatcher.findBestMatch(ext.getItemName(), menuList);
 
             if (matchedFood != null) {
-                double qty = (double) ext.getQuantity();
+                // Same 1..50 bound the cart endpoints enforce, so a misheard "1000 pizzas" can't slip through
+                double qty = (double) Math.max(1, Math.min(50, ext.getQuantity()));
                 double unitPrice = matchedFood.getPrice() != null ? matchedFood.getPrice() : 0.0;
                 double totalPrice = unitPrice * qty;
 
@@ -87,13 +88,16 @@ public class VoiceOrderService {
                 // Save directly to user cart via existing OrderService method
                 orderService.addData(order);
 
-                matchedList.add(new MatchedItemDTO(
+                MatchedItemDTO matched = new MatchedItemDTO(
                         matchedFood.getFid(),
                         matchedFood.getFname(),
                         qty,
                         unitPrice,
                         totalPrice
-                ));
+                );
+                matched.setImageUrl(matchedFood.getImageUrl());
+                matched.setIsVeg(matchedFood.getIsVeg());
+                matchedList.add(matched);
             } else {
                 unmatchedList.add(new UnmatchedItemDTO(ext.getItemName(), ext.getQuantity()));
             }

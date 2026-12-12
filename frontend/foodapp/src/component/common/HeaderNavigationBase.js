@@ -1,4 +1,5 @@
 import React from 'react';
+import BrandLogo from './BrandLogo';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import './HeaderNavigation.css';
 
@@ -27,6 +28,10 @@ export const HeaderNavigationBase = ({ items, brandName, toggleTheme, isDark, se
             {/* FIXED STITCH TOP HEADER */}
             <header className="stitch-top-header">
                 <div className="stitch-header-inner">
+                    {/* Brand logo (same mark on every page) */}
+                    <div className="stitch-brand-center">
+                        <BrandLogo size="sm" />
+                    </div>
                     {/* Location Pill / Brand */}
                     <div className="stitch-location-pill" onClick={() => navigate('/')}>
                         <div className="stitch-icon-circle">

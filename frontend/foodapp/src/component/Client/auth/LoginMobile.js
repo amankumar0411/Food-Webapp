@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import BrandLogo from '../../common/BrandLogo';
 
 function LoginMobile({
   creds,
@@ -35,11 +36,7 @@ function LoginMobile({
         <div className="flex flex-col w-full px-margin-sm py-space-md">
           {/* Editorial Headline Section & Brand Logo */}
           <div className="flex justify-center items-center mb-space-lg pt-2 cursor-pointer" onClick={() => navigate('/')}>
-            <img 
-              src="https://lh3.googleusercontent.com/aida-public/AB6AXuBG7Xug8HHwC0BRS_sw38PfHE9p5da7wnPDQhFDW_cEJdqtCqVGA290nzITOjRUkmGeScijI4XFNRicEJJK3y5pSOiwZ3_kOSNvrLoGURwKQNwKME6eZiFiYhu4dvVw4mGIX7sotHKR2LCm2tT2YdTq0FnBDrX7LicLp4gZQbzCq-VoWGt6sIma9xPQZ_85WtyEjcofpRPzZdEDWrGum_HWnDYlh-yztbYmJ_vD4qa4YRtPQEUZaWyV0NXVO0zaCU7Ecw" 
-              alt="ZAYKA" 
-              className="h-9 w-auto object-contain" 
-            />
+            <BrandLogo size="lg" />
           </div>
 
           <div className="mb-space-lg">

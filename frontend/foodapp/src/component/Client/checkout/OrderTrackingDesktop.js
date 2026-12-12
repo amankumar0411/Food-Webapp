@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import BrandLogo from '../../common/BrandLogo';
 
 function OrderTrackingDesktop({
   orderData,
@@ -43,7 +44,7 @@ function OrderTrackingDesktop({
             <span className="material-symbols-outlined text-[24px]">arrow_back</span>
           </button>
           <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate('/')}>
-            <span className="font-serif text-2xl font-bold tracking-tight text-charcoal-ink">Zayka</span>
+            <BrandLogo size="md" />
             <span className="text-xs uppercase tracking-widest px-2 py-0.5 rounded bg-surface-container text-tertiary font-bold">Live Radar</span>
           </div>
           <div className="w-10"></div>

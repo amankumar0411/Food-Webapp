@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import BrandLogo from '../../common/BrandLogo';
 
 function ProfileDesktop({
   displayName,
@@ -40,6 +41,7 @@ function ProfileDesktop({
               >
                 <span className="material-symbols-outlined text-[18px]">arrow_back</span>
               </button>
+              <BrandLogo size="md" className="mr-3" />
               <nav aria-label="Breadcrumb" className="flex items-center gap-2 font-label-sm text-[11px] uppercase tracking-wider text-on-surface-variant">
                 <button 
                   className="hover:text-primary transition-colors bg-transparent border-0 cursor-pointer p-0 font-label-sm uppercase" 
@@ -55,7 +57,7 @@ function ProfileDesktop({
             <div className="flex items-center gap-2">
               <button 
                 className="text-xs font-mono text-primary font-bold hover:underline cursor-pointer bg-transparent border-0" 
-                onClick={() => navigate('/foodlistclient')}
+                onClick={() => navigate('/')}
                 type="button"
               >
                 BROWSE KITCHENS &rarr;
@@ -134,7 +136,7 @@ function ProfileDesktop({
                 {/* 2. Favorites & Wishlist */}
                 <button 
                   className="flex items-center justify-between p-3 rounded-xl hover:bg-surface-container-low transition-all group cursor-pointer text-left w-full" 
-                  onClick={() => navigate('/foodlistclient')}
+                  onClick={() => navigate('/')}
                   type="button"
                 >
                   <div className="flex items-center gap-3">
@@ -420,7 +422,7 @@ function ProfileDesktop({
                     <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
                       <button 
                         className="px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-on-primary font-label-sm text-xs uppercase tracking-wider font-semibold transition-colors shadow-sm flex items-center gap-1.5 cursor-pointer border-0" 
-                        onClick={() => navigate('/foodlistclient')}
+                        onClick={() => navigate('/')}
                         type="button"
                       >
                         Explore Menu

@@ -39,20 +39,12 @@ function Billing() {
           if (Array.isArray(res.data) && res.data.length > 0) {
             setCartItems(res.data);
           } else {
-            // Fallback demo items for testing UI seamlessly
-            setCartItems([
-              { fid: '1', fname: 'Artisanal Pepperoni Pizza', fprice: 399, currentQty: 1, subtext: 'Medium • Stuffed Crust' },
-              { fid: '2', fname: 'Smoky BBQ Brioche Burger', fprice: 249, currentQty: 1, subtext: 'Woodfired • Double Glaze' },
-              { fid: '3', fname: 'Belgian Molten Lava Cake', fprice: 189, currentQty: 1, subtext: 'Warm Molten • Wild Berries' }
-            ]);
+            setCartItems([]); // really empty
           }
         })
         .catch(() => {
-          setCartItems([
-            { fid: '1', fname: 'Artisanal Pepperoni Pizza', fprice: 399, currentQty: 1, subtext: 'Medium • Stuffed Crust' },
-            { fid: '2', fname: 'Smoky BBQ Brioche Burger', fprice: 249, currentQty: 1, subtext: 'Woodfired • Double Glaze' },
-            { fid: '3', fname: 'Belgian Molten Lava Cake', fprice: 189, currentQty: 1, subtext: 'Warm Molten • Wild Berries' }
-          ]);
+          setCartItems([]);
+          toast.error("Could not load your cart. Please refresh and try again.");
         })
         .finally(() => setLoading(false));
 
@@ -107,12 +99,10 @@ function Billing() {
           ]);
         });
     } else {
-      // Anonymous/Demo items
-      setCartItems([
-        { fid: '1', fname: 'Artisanal Pepperoni Pizza', fprice: 399, currentQty: 1, subtext: 'Medium • Stuffed Crust' },
-        { fid: '2', fname: 'Smoky BBQ Brioche Burger', fprice: 249, currentQty: 1, subtext: 'Woodfired • Double Glaze' },
-        { fid: '3', fname: 'Belgian Molten Lava Cake', fprice: 189, currentQty: 1, subtext: 'Warm Molten • Wild Berries' }
-      ]);
+      // Signed-out visitors have no cart: ask them to sign in (they come back here afterwards)
+      setCartItems([]);
+      setLoading(false);
+      navigate('/login', { state: { from: '/billing' } });
       setAddresses([
         {
           id: '1',
@@ -126,7 +116,7 @@ function Billing() {
       ]);
       setLoading(false);
     }
-  }, [uname]);
+  }, [uname, navigate]);
 
   // Calculations
   const itemSubtotal = cartItems.reduce((sum, item) => {
@@ -178,6 +168,11 @@ function Billing() {
 
   // Place Order Handler
   const handlePlaceOrder = async () => {
+    if (cartItems.length === 0) {
+      toast.error("Your cart is empty. Add something before placing an order.");
+      navigate('/cart');
+      return;
+    }
     setIsPlacingOrder(true);
     const toastId = toast.loading("Authorizing & transmitting order...");
 

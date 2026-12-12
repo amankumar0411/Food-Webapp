@@ -59,9 +59,7 @@ public class SecurityConfig {
 
                 // Public endpoints
                 auth.requestMatchers("/register/**").permitAll();
-                // Audio upload costs money (Gemini/OpenAI transcription) — login required. Text matching stays public.
-                auth.requestMatchers("/api/voice-order").authenticated();
-                auth.requestMatchers("/api/voice-order/**").permitAll();
+                // /api/voice-order/** is NOT listed here: voice orders write to the caller's cart, so they need a login (anyRequest below)
                 auth.requestMatchers("/reviews/food/**").permitAll();
                 auth.requestMatchers("/api/restaurants/**").permitAll();
                 auth.requestMatchers("/coupons/validate", "/coupons/active").permitAll();

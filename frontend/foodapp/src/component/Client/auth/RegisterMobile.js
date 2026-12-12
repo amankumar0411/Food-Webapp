@@ -1,4 +1,5 @@
 import React from 'react';
+import BrandLogo from '../../common/BrandLogo';
 
 function RegisterMobile({
   formData,
@@ -13,12 +14,8 @@ function RegisterMobile({
           {/* Header Section */}
           <header className="flex flex-col items-center pt-2 pb-5 text-center cursor-pointer" onClick={() => navigate('/')}>
             {/* Zayka Official Logo Image */}
-            <div className="h-9 mb-6 flex items-center justify-center">
-              <img 
-                alt="Zayka Brand Logo" 
-                className="h-7 w-auto object-contain" 
-                src="https://lh3.googleusercontent.com/aida-public/AB6AXuA3gevOzzpamvU4KCoZ5OJY-W0KqIn6dG5rlcrLeDgr3ZY6Own3g_xU-ro6H-e_hDAfW0tZq42gmKs07Q1P5SpxppsgFesJY7kWw4Cwwz1MYtY7BUh6nsqWv6Wr4HMCB7LCkeOY_uPedYA8_awP2Hjl_bYwhlRU4v3hbY1dbY3RKvUVd7UZXr3b5hbwjIgTfGilk3DPSsnRFHj7TEIPzOaF24wJT4XcrEqIWeV9PnLBTb31KuBMRPhwkQ4MMa_u8QKdeg"
-              />
+            <div className="mb-6 flex items-center justify-center">
+              <BrandLogo size="lg" />
             </div>
             {/* Headline & Editorial Subtitle */}
             <h1 className="text-[28px] leading-tight font-normal tracking-tight text-zayka-dark font-serif px-2">

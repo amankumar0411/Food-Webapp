@@ -1,18 +1,23 @@
 import React, { useState, useEffect, useRef } from 'react';
+import BrandLogo from '../common/BrandLogo';
 import { useNavigate, useLocation } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import toast from 'react-hot-toast';
 import DesktopNavbarAndModeBar from './desktop/DesktopNavbarAndModeBar';
 import DesktopFoodContent from './desktop/DesktopFoodContent';
 import DesktopQuickOrderContent from './desktop/DesktopQuickOrderContent';
+import { isLoggedIn, requireLogin } from '../common/authGuard';
+import useVoiceRecognition from '../common/useVoiceRecognition';
+
+const FALLBACK_DISH_IMAGE = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80";
 
 function Home() {
   const navigate = useNavigate();
   const location = useLocation();
   const auth = localStorage.getItem("user");
   const parsedUser = auth ? (auth.startsWith("{") ? JSON.parse(auth) : { username: auth }) : null;
-  const userNameDisplay = parsedUser?.username ? parsedUser.username : "Aman";
-  const userInitials = parsedUser?.username ? parsedUser.username.substring(0, 2).toUpperCase() : "AM";
+  const userNameDisplay = parsedUser?.username ? parsedUser.username : "Guest";
+  const userInitials = parsedUser?.username ? parsedUser.username.substring(0, 2).toUpperCase() : "G";
 
   const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
   const [activeTab, setActiveTab] = useState("food"); // Mobile tab: 'food' | 'quick'
@@ -21,30 +26,36 @@ function Home() {
   const [searchQuery, setSearchQuery] = useState("");
   const [favorites, setFavorites] = useState({});
 
+  // Real cart contents (only for signed-in users) — drives the floating cart bar on mobile
+  const [cartItems, setCartItems] = useState([]);
+  useEffect(() => {
+    if (!isLoggedIn() || !parsedUser?.username) {
+      setCartItems([]);
+      return;
+    }
+    axiosInstance.get(`/orders/user/details/${parsedUser.username}`)
+      .then(res => setCartItems(Array.isArray(res.data) ? res.data : []))
+      .catch(() => setCartItems([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
+  const cartCount = cartItems.reduce((sum, i) => sum + (Number(i.qty ?? i.QTY) || 1), 0);
+  const lastCartItem = cartItems[cartItems.length - 1];
+  const lastCartName = lastCartItem ? (lastCartItem.fname || lastCartItem.FNAME || 'Your order') : '';
+
   // Matrix Orb Canvas State & Voice Logic for Mobile Quick Order Tab
   const [orbStateIndex, setOrbStateIndex] = useState(2); // 0: listening, 1: thinking, 2: idle
   const [mobileTranscript, setMobileTranscript] = useState("Tap orb to speak or enter your craving");
-  const [mobileMatchedItem, setMobileMatchedItem] = useState({
-    fid: "F101",
-    fname: "Artisanal Pepperoni Pizza (Medium)",
-    qty: 1,
-    unitPrice: 399.0,
-    totalPrice: 399.0,
-    originalPrice: 499.0,
-    customization: "Customizing: Stuffed Crust Cheese Burst",
-    veg: false,
-    image: "https://lh3.googleusercontent.com/aida-public/AB6AXuALTjgUzSzn9bovRKCGYz-KLdWKW8EanwJaO7D4b2PjZe8CaTILOkdN973GuNhDR267TCtgsYPRX8CcYzFRJ-aVF7R9IAluJdtpWnSA0PbtI2odNuJ27ROJGQKWj9ltPP_KfTfaOHL9TGfN0i33IKagitxkt_FBSow9NrrT9-7pQYRSwcP0Lm7Rj_vsdEh4hbmwX-0U3lgjQ50FrAs8fA7V2LcSpu_mDw5_uyTUzFXN7pppHPGTaH9c"
-  });
+  // Items the server actually matched and added to the cart for the last voice order (empty until then)
+  const [mobileMatchedItems, setMobileMatchedItems] = useState([]);
+  const mobileMatchedItem = mobileMatchedItems[0];
+  const mobileMatchedQty = mobileMatchedItems.reduce((sum, i) => sum + (Number(i.qty) || 1), 0);
+  const mobileMatchedTotal = mobileMatchedItems.reduce((sum, i) => sum + (Number(i.totalPrice) || 0), 0);
   const [isMobileAutoConfirmActive, setIsMobileAutoConfirmActive] = useState(false);
   const [mobileAutoConfirmCanceled, setMobileAutoConfirmCanceled] = useState(false);
   const [mobileAutoConfirmProgress, setMobileAutoConfirmProgress] = useState(100);
 
   const canvasRef = useRef(null);
-  const mobileRecognitionRef = useRef(null);
-  const mobileTranscriptRef = useRef(mobileTranscript);
-  useEffect(() => {
-    mobileTranscriptRef.current = mobileTranscript;
-  }, [mobileTranscript]);
+  const submittingRef = useRef(false); // blocks a second order while one is still being processed
 
   useEffect(() => {
     const handleResize = () => {
@@ -69,16 +80,19 @@ function Home() {
 
   const handleSearchSubmit = (e) => {
     if (e.key === 'Enter' || e.type === 'click') {
-      if (searchQuery.trim()) {
-        navigate(`/foodlistclient?search=${encodeURIComponent(searchQuery)}`);
-      } else {
-        navigate('/foodlistclient');
+      const q = searchQuery.trim();
+      if (q) {
+        // The category page matches dishes by category or name, so it doubles as the search results page
+        navigate(`/category/${encodeURIComponent(q)}`);
       }
     }
   };
 
   const submitMobileVoiceOrder = (text) => {
     if (!text || !text.trim() || text.startsWith("Listening...") || text.startsWith("Tap orb")) return;
+    if (!requireLogin(navigate, location, 'Please sign in to place a voice order')) return;
+    if (submittingRef.current) return; // already processing an order
+    submittingRef.current = true;
     setOrbStateIndex(1); // Thinking
     setMobileTranscript(text);
 
@@ -92,23 +106,17 @@ function Home() {
       toast.dismiss('mobile-voice');
       setOrbStateIndex(2); // Return to idle/matched
       if (res.data?.matchedItems && res.data.matchedItems.length > 0) {
-        const item = res.data.matchedItems[0];
-        setMobileMatchedItem({
-          fid: item.fid || "F101",
-          fname: item.fname || text,
-          qty: item.qty || 1,
-          unitPrice: item.unitPrice || 399.0,
-          totalPrice: item.totalPrice || (item.unitPrice ? item.unitPrice * (item.qty || 1) : 399.0),
-          originalPrice: (item.totalPrice ? item.totalPrice + 100 : 499.0),
-          customization: item.customization || "Customizing: Chef Special Seasoning",
-          veg: item.veg !== undefined ? item.veg : false,
-          image: item.image || "https://lh3.googleusercontent.com/aida-public/AB6AXuALTjgUzSzn9bovRKCGYz-KLdWKW8EanwJaO7D4b2PjZe8CaTILOkdN973GuNhDR267TCtgsYPRX8CcYzFRJ-aVF7R9IAluJdtpWnSA0PbtI2odNuJ27ROJGQKWj9ltPP_KfTfaOHL9TGfN0i33IKagitxkt_FBSow9NrrT9-7pQYRSwcP0Lm7Rj_vsdEh4hbmwX-0U3lgjQ50FrAs8fA7V2LcSpu_mDw5_uyTUzFXN7pppHPGTaH9c"
-        });
-        toast.success(`Matched: ${item.fname}! Added to cart 🌿`);
+        const matched = res.data.matchedItems;
+        const item = matched[0];
+        setMobileMatchedItems(matched);
+        const extra = matched.length > 1 ? ` +${matched.length - 1} more` : '';
+        toast.success(`Added ${item.fname}${extra} to your cart 🌿`);
         setMobileAutoConfirmCanceled(false);
         setMobileAutoConfirmProgress(100);
         setIsMobileAutoConfirmActive(true);
       } else {
+        setMobileMatchedItems([]);
+        setIsMobileAutoConfirmActive(false);
         toast.error("Could not match dish in menu. Try saying Pizza, Biryani, or Burger.");
       }
     })
@@ -116,127 +124,38 @@ function Home() {
       toast.dismiss('mobile-voice');
       setOrbStateIndex(2); // Idle
       toast.error("Could not process voice order. Please try again.");
+    })
+    .finally(() => {
+      submittingRef.current = false;
     });
   };
 
+  // Speech recognition: see useVoiceRecognition for the guarantees (one submit per sentence, only real words)
+  const voice = useVoiceRecognition({
+    onStart: () => {
+      setOrbStateIndex(0); // Listening
+      setMobileTranscript("Listening... Speak your craving 🎙️");
+    },
+    onInterim: (text) => setMobileTranscript(text),
+    onFinal: (text) => submitMobileVoiceOrder(text),
+    onEnd: () => setOrbStateIndex(prev => (prev === 0 ? 2 : prev)), // listening -> idle (unless now thinking)
+  });
+
   const startMobileListening = async () => {
-    // Stop any existing instance
-    if (mobileRecognitionRef.current) {
-      try { mobileRecognitionRef.current.stop(); } catch (e) {}
-    }
-
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      toast("Voice recognition not supported in this browser. Tap text to enter order.", { id: 'mobile-unsupported' });
-      return;
-    }
-
-    // Request microphone permission first so browser prompt appears reliably
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-      try {
-        await navigator.mediaDevices.getUserMedia({ audio: true });
-      } catch (err) {
-        console.warn("Microphone access prompt error:", err);
-        if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-          toast.error("Microphone permission denied. Please allow microphone in browser bar.");
-          setOrbStateIndex(2);
-          return;
-        }
-      }
-    }
-
-    try {
-      const recognition = new SpeechRecognition();
-      // On mobile devices, non-continuous single utterance recognition is standard and reliable
-      recognition.continuous = false;
-      recognition.interimResults = true;
-      recognition.maxAlternatives = 1;
-      recognition.lang = (navigator.language && navigator.language.startsWith('en')) ? navigator.language : 'en-US';
-
-      recognition.onstart = () => {
-        setOrbStateIndex(0); // Listening
-        setMobileTranscript("Listening... Speak your craving 🎙️");
-        toast("Listening to your craving... Speak now 🎙️", { id: 'mobile-listening' });
-      };
-
-      recognition.onresult = (event) => {
-        let interim = '';
-        let final = '';
-        for (let i = 0; i < event.results.length; i++) {
-          const res = event.results[i];
-          if (res.isFinal) {
-            final += res[0].transcript + ' ';
-          } else {
-            interim += res[0].transcript;
-          }
-        }
-        const fullText = (final + interim).trim();
-        if (fullText) {
-          setMobileTranscript(fullText);
-        }
-      };
-
-      recognition.onerror = (event) => {
-        console.warn("Mobile recognition error:", event.error);
-        if (event.error === 'not-allowed' || event.error === 'permission-denied') {
-          toast.error("Microphone permission denied. Tap text to type craving.");
-        } else if (event.error === 'no-speech') {
-          toast("No voice detected. Speak closer to your microphone or tap text.", { id: 'no-speech-mobile' });
-        } else if (event.error === 'network') {
-          toast.error("Speech service network error. Tap text to enter craving.");
-        }
-        setOrbStateIndex(2);
-      };
-
-      recognition.onend = () => {
-        const text = mobileTranscriptRef.current;
-        if (text && !text.startsWith("Listening...") && !text.startsWith("Tap orb") && text.trim().length > 2) {
-          // Automatically submit recognized voice craving!
-          submitMobileVoiceOrder(text.trim());
-        } else {
-          setOrbStateIndex(2);
-        }
-      };
-
-      mobileRecognitionRef.current = recognition;
-      recognition.start();
-    } catch (e) {
-      console.warn("Mobile recognition start error:", e);
-      toast.error("Could not start microphone. Tap text to type craving.");
-      setOrbStateIndex(2);
-    }
+    if (submittingRef.current) return;
+    if (!requireLogin(navigate, location, 'Please sign in to place a voice order')) return;
+    const started = await voice.start();
+    if (!started) setOrbStateIndex(2);
   };
 
   const cycleOrbState = () => {
     if (orbStateIndex === 0) {
-      // currently listening -> stop and submit
-      if (mobileRecognitionRef.current) {
-        try { mobileRecognitionRef.current.stop(); } catch (e) {}
-      }
-      const text = mobileTranscriptRef.current;
-      if (text && !text.startsWith("Listening...") && !text.startsWith("Tap orb")) {
-        submitMobileVoiceOrder(text);
-      } else {
-        setOrbStateIndex(1);
-        submitMobileVoiceOrder("1 Farmhouse Pizza and 2 Cold Coffees");
-      }
-    } else if (orbStateIndex === 1) {
-      // thinking -> switch to idle
-      setOrbStateIndex(2);
-    } else {
-      // idle -> start listening
+      voice.stop(); // the recognizer hands over what it heard, then the order is submitted once
+    } else if (orbStateIndex === 2) {
       startMobileListening();
     }
+    // while thinking (1) taps are ignored: the order is already being processed
   };
-
-  // Clean up any ongoing recognition on unmount
-  useEffect(() => {
-    return () => {
-      if (mobileRecognitionRef.current) {
-        try { mobileRecognitionRef.current.stop(); } catch (e) {}
-      }
-    };
-  }, []);
 
   // Mobile auto-confirm countdown timer
   useEffect(() => {
@@ -381,8 +300,12 @@ function Home() {
         <div className="bg-surface font-body-md text-on-surface antialiased min-h-screen">
           {/* Header */}
           <header className="fixed top-0 w-full z-50 pt-safe bg-surface/90 backdrop-blur-xl border-b border-surface-dim/50 shadow-[0_1px_8px_rgba(30,27,21,0.03)]">
-            <div className="h-16 px-margin flex items-center justify-between gap-space-sm">
-              <div className="flex items-center gap-space-sm min-w-0 max-w-[55%]">
+            <div className="relative h-16 px-margin flex items-center justify-between gap-space-sm">
+              {/* Brand logo: always centred in the header */}
+              <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10">
+                <BrandLogo size="sm" />
+              </div>
+              <div className="flex items-center gap-space-sm min-w-0 max-w-[30%]">
                 <div className="flex flex-col min-w-0">
                   <div className="flex items-center gap-space-xs">
                     <span className="font-headline-sm text-[17px] text-on-surface font-semibold truncate">{userNameDisplay}</span>
@@ -493,7 +416,7 @@ function Home() {
                     <div className="shrink-0 flex flex-col items-center gap-1.5 cursor-pointer group active:scale-95 transition-transform" onClick={() => navigate('/category/pizzas')}>
                       <div className="w-16 h-16 rounded-full p-1 bg-surface-container-lowest shadow-sm border border-surface-dim/60 group-hover:border-secondary transition-colors">
                         <div className="w-full h-full rounded-full overflow-hidden">
-                          <img alt="Pizzas" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300" src="https://lh3.googleusercontent.com/aida/AEtjO1Ui_cOF5_kyu5jYWSYHLw0VHAGEQm019f7ZqZeJQhX9QF7PwcyobJB-LsMa7UqbXRvQ7qLgvE8vnRCeVV_bxErTPL1lL7_sAUmwze8qAMMwR79uGtOyjLELrsBqidP4n32kCmvoBDRoTNOckfcaew9_gBXu2O7p5vU6hOS0IvXjceDBq5tHYeyQqsKN67rxW_mw9ok56OwazEoqS3Lq8W8zeCVJ8EdNzofatZQnldM1zMBV7RcdDZQwPa4" />
+                          <img alt="Pizzas" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300" src="https://images.unsplash.com/photo-1604382355076-af4b0eb60143?auto=format&fit=crop&w=600&q=80" />
                         </div>
                       </div>
                       <span className="font-body-sm text-[13px] font-medium text-on-surface">Pizzas</span>
@@ -502,7 +425,7 @@ function Home() {
                     <div className="shrink-0 flex flex-col items-center gap-1.5 cursor-pointer group active:scale-95 transition-transform" onClick={() => navigate('/category/biryani')}>
                       <div className="w-16 h-16 rounded-full p-1 bg-surface-container-lowest shadow-sm border border-surface-dim/60 group-hover:border-secondary transition-colors">
                         <div className="w-full h-full rounded-full overflow-hidden">
-                          <img alt="Biryani" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300" src="https://lh3.googleusercontent.com/aida/AEtjO1U4XGlam0qgUODevjdR-on30nyrJHlnQaZ2toPSPifUsEYDTxaBm47uBWuKP5WaD81SSPTyBdrvHspguUnesKEgXKjfXX3ZC_f6hZ4MsvMiiGZ5Nlpp9NtJmS4PbYtIVDO3yXdKC3Fd-LMPF6tPvX0vJEq2Jzb8p1kzyZCUCWXCNZrV3FSj_F8mKZRMVRwwcBGXzX1goUVubrcAKyyJu0gvHvezD5Fpky1a5YtFSflJnoMUYQ3-22cnER4" />
+                          <img alt="Biryani" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300" src="https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=600&q=80" />
                         </div>
                       </div>
                       <span className="font-body-sm text-[13px] font-medium text-on-surface">Biryani</span>
@@ -511,7 +434,7 @@ function Home() {
                     <div className="shrink-0 flex flex-col items-center gap-1.5 cursor-pointer group active:scale-95 transition-transform" onClick={() => navigate('/category/burgers')}>
                       <div className="w-16 h-16 rounded-full p-1 bg-surface-container-lowest shadow-sm border border-surface-dim/60 group-hover:border-secondary transition-colors">
                         <div className="w-full h-full rounded-full overflow-hidden">
-                          <img alt="Burgers" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300" src="https://lh3.googleusercontent.com/aida/AEtjO1Uh8vPHaa957jH_ybx62VW-h30Efz_7c3x7elPRCfYYXU-iN6KyA07dSz8TuptMpSjqKBJiJTlhRFI1MzEWgwVZH4uX9tvXaNoZ6opw5wUJWaR0ZqTkoZzm0tKzr8vuuOqzSoxlya51Js7Or4Is5TPCcrYZkxYywfpe-lX_bjpXbjBTY1Hrrr3CJ4bVL1XQ2Yj8E3Wa9OFr6r5Pkc_KgvgnA1DRHrIGroa0aGHfGNWD1QhStwESVn9XVaE" />
+                          <img alt="Burgers" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300" src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80" />
                         </div>
                       </div>
                       <span className="font-body-sm text-[13px] font-medium text-on-surface">Burgers</span>
@@ -520,7 +443,7 @@ function Home() {
                     <div className="shrink-0 flex flex-col items-center gap-1.5 cursor-pointer group active:scale-95 transition-transform" onClick={() => navigate('/category/cakes')}>
                       <div className="w-16 h-16 rounded-full p-1 bg-surface-container-lowest shadow-sm border border-surface-dim/60 group-hover:border-secondary transition-colors">
                         <div className="w-full h-full rounded-full overflow-hidden">
-                          <img alt="Cakes" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300" src="https://lh3.googleusercontent.com/aida/AEtjO1U48K4NkA9_YjeBZjEi6UUjsMpvAtAJ7JsbltRihM3EP5gQ__3OUJfGiKZtPFZC9vQ02UKkq7XeLiP1wULgEdWQfbIO6_Hj1FQqZ--8VmpgYnTdmSuD66BCZpeJUMuzhoax3HHSd1K_-_z3VwJNyiOQcsoBGDrV7uVXfI7WUI-Nbnu4-i2hL4mAElbXOVU3ys6S5uixJoUSj5CYPwOUwxY3hgVvyvuSU9sOt3bXU3BqbX7K7anXXZyDuwU" />
+                          <img alt="Cakes" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300" src="https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=600&q=80" />
                         </div>
                       </div>
                       <span className="font-body-sm text-[13px] font-medium text-on-surface">Cakes</span>
@@ -562,10 +485,6 @@ function Home() {
                       <span className="material-symbols-outlined text-tertiary text-[20px]" style={{ fontVariationSettings: "'FILL' 1" }}>verified</span>
                       <h3 className="font-headline-sm text-headline-sm font-semibold text-on-surface">Top rated near you</h3>
                     </div>
-                    <a className="flex items-center font-label-md text-label-md text-primary font-semibold hover:underline" href="/foodlistclient" onClick={(e) => { e.preventDefault(); navigate('/foodlistclient'); }}>
-                      <span>See all</span>
-                      <span className="material-symbols-outlined text-[16px]">chevron_right</span>
-                    </a>
                   </div>
 
                   {/* Horizontal Restaurant Cards Carousel */}
@@ -576,7 +495,7 @@ function Home() {
                       onClick={() => navigate('/restaurant/toscano/menu')}
                     >
                       <div className="relative w-full h-36 overflow-hidden">
-                        <img alt="Pepperoni artisan pizza" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src="https://lh3.googleusercontent.com/aida/AEtjO1Ui_cOF5_kyu5jYWSYHLw0VHAGEQm019f7ZqZeJQhX9QF7PwcyobJB-LsMa7UqbXRvQ7qLgvE8vnRCeVV_bxErTPL1lL7_sAUmwze8qAMMwR79uGtOyjLELrsBqidP4n32kCmvoBDRoTNOckfcaew9_gBXu2O7p5vU6hOS0IvXjceDBq5tHYeyQqsKN67rxW_mw9ok56OwazEoqS3Lq8W8zeCVJ8EdNzofatZQnldM1zMBV7RcdDZQwPa4" />
+                        <img alt="Pepperoni artisan pizza" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src="https://images.unsplash.com/photo-1604382355076-af4b0eb60143?auto=format&fit=crop&w=600&q=80" />
                         <div className="absolute inset-0 bg-gradient-to-t from-charcoal-ink/75 via-transparent to-transparent"></div>
                         <button aria-label="Add to favorites" className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-surface-bright/80 backdrop-blur-md flex items-center justify-center text-on-surface hover:text-primary transition-colors cursor-pointer" onClick={(e) => { e.stopPropagation(); toggleFavorite('toscano'); }} type="button">
                           <span className={`material-symbols-outlined text-[18px] ${favorites['toscano'] ? 'text-primary' : ''}`} style={{ fontVariationSettings: favorites['toscano'] ? "'FILL' 1" : "'FILL' 0" }}>favorite</span>
@@ -624,7 +543,7 @@ function Home() {
                       onClick={() => navigate('/restaurant/meghana/menu')}
                     >
                       <div className="relative w-full h-36 overflow-hidden">
-                        <img alt="Spicy Dum Biryani" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src="https://lh3.googleusercontent.com/aida/AEtjO1U4XGlam0qgUODevjdR-on30nyrJHlnQaZ2toPSPifUsEYDTxaBm47uBWuKP5WaD81SSPTyBdrvHspguUnesKEgXKjfXX3ZC_f6hZ4MsvMiiGZ5Nlpp9NtJmS4PbYtIVDO3yXdKC3Fd-LMPF6tPvX0vJEq2Jzb8p1kzyZCUCWXCNZrV3FSj_F8mKZRMVRwwcBGXzX1goUVubrcAKyyJu0gvHvezD5Fpky1a5YtFSflJnoMUYQ3-22cnER4" />
+                        <img alt="Spicy Dum Biryani" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src="https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=600&q=80" />
                         <div className="absolute inset-0 bg-gradient-to-t from-charcoal-ink/75 via-transparent to-transparent"></div>
                         <button aria-label="Add to favorites" className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-surface-bright/80 backdrop-blur-md flex items-center justify-center text-on-surface hover:text-primary transition-colors cursor-pointer" onClick={(e) => { e.stopPropagation(); toggleFavorite('meghana'); }} type="button">
                           <span className={`material-symbols-outlined text-[18px] ${favorites['meghana'] ? 'text-primary' : ''}`} style={{ fontVariationSettings: favorites['meghana'] ? "'FILL' 1" : "'FILL' 0" }}>favorite</span>
@@ -672,7 +591,7 @@ function Home() {
                       onClick={() => navigate('/restaurant/truffles/menu')}
                     >
                       <div className="relative w-full h-36 overflow-hidden">
-                        <img alt="Smash burger with french fries" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src="https://lh3.googleusercontent.com/aida/AEtjO1Uh8vPHaa957jH_ybx62VW-h30Efz_7c3x7elPRCfYYXU-iN6KyA07dSz8TuptMpSjqKBJiJTlhRFI1MzEWgwVZH4uX9tvXaNoZ6opw5wUJWaR0ZqTkoZzm0tKzr8vuuOqzSoxlya51Js7Or4Is5TPCcrYZkxYywfpe-lX_bjpXbjBTY1Hrrr3CJ4bVL1XQ2Yj8E3Wa9OFr6r5Pkc_KgvgnA1DRHrIGroa0aGHfGNWD1QhStwESVn9XVaE" />
+                        <img alt="Smash burger with french fries" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80" />
                         <div className="absolute inset-0 bg-gradient-to-t from-charcoal-ink/75 via-transparent to-transparent"></div>
                         <button aria-label="Add to favorites" className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-surface-bright/80 backdrop-blur-md flex items-center justify-center text-on-surface hover:text-primary transition-colors cursor-pointer" onClick={(e) => { e.stopPropagation(); toggleFavorite('truffles'); }} type="button">
                           <span className={`material-symbols-outlined text-[18px] ${favorites['truffles'] ? 'text-primary' : ''}`} style={{ fontVariationSettings: favorites['truffles'] ? "'FILL' 1" : "'FILL' 0" }}>favorite</span>
@@ -720,7 +639,7 @@ function Home() {
                       onClick={() => navigate('/restaurant/chocolateroom/menu')}
                     >
                       <div className="relative w-full h-36 overflow-hidden">
-                        <img alt="Warm chocolate lava cake" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src="https://lh3.googleusercontent.com/aida/AEtjO1U48K4NkA9_YjeBZjEi6UUjsMpvAtAJ7JsbltRihM3EP5gQ__3OUJfGiKZtPFZC9vQ02UKkq7XeLiP1wULgEdWQfbIO6_Hj1FQqZ--8VmpgYnTdmSuD66BCZpeJUMuzhoax3HHSd1K_-_z3VwJNyiOQcsoBGDrV7uVXfI7WUI-Nbnu4-i2hL4mAElbXOVU3ys6S5uixJoUSj5CYPwOUwxY3hgVvyvuSU9sOt3bXU3BqbX7K7anXXZyDuwU" />
+                        <img alt="Warm chocolate lava cake" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src="https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=600&q=80" />
                         <div className="absolute inset-0 bg-gradient-to-t from-charcoal-ink/75 via-transparent to-transparent"></div>
                         <button aria-label="Add to favorites" className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-surface-bright/80 backdrop-blur-md flex items-center justify-center text-on-surface hover:text-primary transition-colors cursor-pointer" onClick={(e) => { e.stopPropagation(); toggleFavorite('chocolateroom'); }} type="button">
                           <span className={`material-symbols-outlined text-[18px] ${favorites['chocolateroom'] ? 'text-primary' : ''}`} style={{ fontVariationSettings: favorites['chocolateroom'] ? "'FILL' 1" : "'FILL' 0" }}>favorite</span>
@@ -764,7 +683,8 @@ function Home() {
                   </div>
                 </div>
 
-                {/* 5. FLOATING QUICK CART NOTIFICATION */}
+                {/* 5. FLOATING QUICK CART NOTIFICATION — only when the signed-in user really has items */}
+                {cartCount > 0 && (
                 <div className="px-margin pt-space-md">
                   <div className="flex items-center justify-between bg-charcoal-ink text-inverse-on-surface px-space-md py-3 rounded-2xl shadow-[0_8px_24px_rgba(25,24,22,0.22)] border border-surface-dim/20">
                     <div className="flex items-center gap-space-sm">
@@ -772,8 +692,8 @@ function Home() {
                         <span className="material-symbols-outlined text-[18px]">shopping_bag</span>
                       </div>
                       <div className="flex flex-col">
-                        <span className="font-headline-sm text-[14px] font-semibold text-surface-bright leading-none">1 Item in Cart</span>
-                        <span className="font-body-sm text-[12px] text-surface-variant mt-1 truncate max-w-[170px]">Toscano • Smoky BBQ Paneer</span>
+                        <span className="font-headline-sm text-[14px] font-semibold text-surface-bright leading-none">{cartCount} {cartCount === 1 ? 'Item' : 'Items'} in Cart</span>
+                        <span className="font-body-sm text-[12px] text-surface-variant mt-1 truncate max-w-[170px]">{lastCartName}{cartItems.length > 1 ? ` +${cartItems.length - 1} more` : ''}</span>
                       </div>
                     </div>
                     <button className="flex items-center gap-1 bg-primary text-on-primary px-space-md py-1.5 rounded-full hover:bg-primary-container active:scale-95 transition-all shadow-sm cursor-pointer" type="button" onClick={() => navigate('/billing')}>
@@ -782,6 +702,7 @@ function Home() {
                     </button>
                   </div>
                 </div>
+                )}
               </div>
             </main>
           ) : (
@@ -873,7 +794,8 @@ function Home() {
                   </div>
                 </section>
 
-                {/* Live Cart Detection State (Botanical Sage / Terracotta Accents) */}
+                {/* Live Cart Detection State — shown only after a real voice match */}
+                {mobileMatchedItem && (
                 <section className="px-margin pb-space-md">
                   <div className="rounded-2xl bg-surface-container-lowest p-space-md shadow-[0_4px_16px_rgba(30,27,21,0.05)] border border-surface-dim/60 cursor-pointer" onClick={() => navigate('/billing')}>
                     {/* Status Bar */}
@@ -884,7 +806,7 @@ function Home() {
                         </span>
                         <span className="font-headline-sm text-[15px] font-semibold text-on-surface">Got it! Adding to cart...</span>
                       </div>
-                      <span className="px-space-sm py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-label-sm text-[10px] font-bold border border-tertiary/20">1x Added</span>
+                      <span className="px-space-sm py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-label-sm text-[10px] font-bold border border-tertiary/20">{mobileMatchedQty}x Added</span>
                     </div>
                     {/* Item Preview Row */}
                     <div className="flex items-center gap-space-md pt-space-sm pb-space-sm">
@@ -892,15 +814,15 @@ function Home() {
                         <img 
                           alt={mobileMatchedItem.fname} 
                           className="w-full h-full object-cover" 
-                          src={mobileMatchedItem.image}
+                          src={mobileMatchedItem.imageUrl || FALLBACK_DISH_IMAGE}
                           onError={(e) => {
                             e.target.onerror = null;
-                            e.target.src = "https://lh3.googleusercontent.com/aida-public/AB6AXuALTjgUzSzn9bovRKCGYz-KLdWKW8EanwJaO7D4b2PjZe8CaTILOkdN973GuNhDR267TCtgsYPRX8CcYzFRJ-aVF7R9IAluJdtpWnSA0PbtI2odNuJ27ROJGQKWj9ltPP_KfTfaOHL9TGfN0i33IKagitxkt_FBSow9NrrT9-7pQYRSwcP0Lm7Rj_vsdEh4hbmwX-0U3lgjQ50FrAs8fA7V2LcSpu_mDw5_uyTUzFXN7pppHPGTaH9c";
+                            e.target.src = FALLBACK_DISH_IMAGE;
                           }}
                         />
                         {/* Non-veg indicator */}
                         <div className="absolute top-1 left-1 bg-surface-container-lowest/90 backdrop-blur-xs p-0.5 rounded-sm shadow-xs">
-                          {mobileMatchedItem.veg ? (
+                          {mobileMatchedItem.isVeg ? (
                             <div className="w-2.5 h-2.5 rounded-[2px] border border-tertiary flex items-center justify-center">
                               <span className="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
                             </div>
@@ -914,12 +836,11 @@ function Home() {
                       <div className="flex-1 min-w-0">
                         <h2 className="font-headline-sm text-[14px] font-semibold text-on-surface truncate">{mobileMatchedItem.fname}</h2>
                         <div className="flex items-center gap-space-xs mt-0.5">
-                          <span className="font-headline-sm text-[15px] font-bold text-primary">₹{mobileMatchedItem.totalPrice}</span>
-                          <span className="font-body-sm text-[12px] text-on-surface-variant line-through">₹{mobileMatchedItem.originalPrice}</span>
+                          <span className="font-headline-sm text-[15px] font-bold text-primary">₹{mobileMatchedTotal}</span>
                         </div>
                         <div className="flex items-center gap-1 mt-1 text-tertiary">
-                          <span className="material-symbols-outlined text-[14px]">tune</span>
-                          <span className="font-body-sm text-[12px] truncate font-medium">{mobileMatchedItem.customization}</span>
+                          <span className="material-symbols-outlined text-[14px]">shopping_bag</span>
+                          <span className="font-body-sm text-[12px] truncate font-medium">{mobileMatchedItem.qty}× {mobileMatchedItems.length > 1 ? `and ${mobileMatchedItems.length - 1} more item(s)` : 'in your cart'}</span>
                         </div>
                       </div>
                     </div>
@@ -952,6 +873,7 @@ function Home() {
                     </div>
                   </div>
                 </section>
+                )}
               </div>
             </main>
           )}

@@ -28,9 +28,15 @@ public class FuzzyMatcher {
         return text;
     }
 
+    /** Minimum score for a match to be accepted at all. */
+    private static final double MIN_CONFIDENCE = 0.70;
+    /** Two different dishes scoring within this of the best are "tied": the request is ambiguous. */
+    private static final double AMBIGUITY_MARGIN = 0.02;
+
     /**
      * Finds the best matching Food item from menu based on Levenshtein distance & string similarity.
-     * Returns null if no match meets the minimum similarity threshold.
+     * Returns null when nothing matches confidently, OR when several different dishes match equally well
+     * (e.g. just "pizza" on a menu with many pizzas) — guessing would silently put a random dish in the cart.
      */
     public static Food findBestMatch(String rawExtractedName, List<Food> menuList) {
         if (rawExtractedName == null || rawExtractedName.isBlank() || menuList == null || menuList.isEmpty()) {
@@ -42,81 +48,83 @@ public class FuzzyMatcher {
             target = rawExtractedName.toLowerCase(Locale.ROOT).trim();
         }
 
-        Food bestMatch = null;
-        double maxScore = 0.0;
+        Food best = null;
+        double bestScore = 0.0;
+        int tiedAtBest = 0;
 
         for (Food food : menuList) {
-            String candidateRaw = food.getFname();
-            if (candidateRaw == null) continue;
-
-            String candidate = normalizeText(candidateRaw);
-            if (candidate.isBlank()) {
-                candidate = candidateRaw.toLowerCase(Locale.ROOT).trim();
-            }
-
-            // 1. Direct or Substring matches
-            if (candidate.equals(target)) {
-                return food; // Perfect match
-            }
-
-            if (target.contains(candidate) || candidate.contains(target)) {
-                double score = (double) Math.min(target.length(), candidate.length()) / Math.max(target.length(), candidate.length());
-                score = Math.max(score, 0.85); // High weight for substring match
-                if (score > maxScore) {
-                    maxScore = score;
-                    bestMatch = food;
-                }
-                continue;
-            }
-
-            // 2. Token overlap match (e.g. "margherita" in "woodfired margherita sourdough")
-            String[] targetTokens = target.split("\\s+");
-            String[] candidateTokens = candidate.split("\\s+");
-            int commonTokens = 0;
-            for (String tt : targetTokens) {
-                if (tt.length() < 3) continue;
-                for (String ct : candidateTokens) {
-                    if (ct.length() < 3) continue;
-                    if (ct.equals(tt) || ct.startsWith(tt) || tt.startsWith(ct)) {
-                        commonTokens++;
-                        break;
-                    }
-                }
-            }
-            if (commonTokens > 0) {
-                double tokenScore = 0.70 + (0.15 * commonTokens);
-                if (tokenScore > maxScore) {
-                    maxScore = tokenScore;
-                    bestMatch = food;
-                }
-            }
-
-            // 3. Category matching bonus
-            if (food.getCategory() != null && !food.getCategory().isBlank()) {
-                String cat = normalizeText(food.getCategory());
-                if (target.contains(cat) || (cat.contains("pizza") && target.contains("pizza")) || (cat.contains("pasta") && target.contains("pasta"))) {
-                    double catScore = 0.65;
-                    if (catScore > maxScore) {
-                        maxScore = catScore;
-                        bestMatch = food;
-                    }
-                }
-            }
-
-            // 4. Levenshtein similarity distance
-            int maxLen = Math.max(target.length(), candidate.length());
-            if (maxLen == 0) continue;
-
-            int dist = LEVENSHTEIN.apply(target, candidate);
-            double similarity = 1.0 - ((double) dist / maxLen);
-
-            if (similarity > maxScore) {
-                maxScore = similarity;
-                bestMatch = food;
+            if (food.getFname() == null) continue;
+            double score = scoreFood(target, food);
+            if (score > bestScore + 1e-9) {
+                best = food;
+                bestScore = score;
+                tiedAtBest = 1;
+            } else if (score >= bestScore - AMBIGUITY_MARGIN && best != null && !sameDish(best, food)) {
+                tiedAtBest++;
             }
         }
 
-        // Return best match if similarity meets threshold (55%)
-        return (maxScore >= 0.55) ? bestMatch : null;
+        if (best == null || bestScore < MIN_CONFIDENCE) return null;
+        if (bestScore >= 0.999) return best;          // exact name: never ambiguous
+        return tiedAtBest > 1 ? null : best;
+    }
+
+    private static boolean sameDish(Food a, Food b) {
+        return a.getFid() != null && a.getFid().equals(b.getFid());
+    }
+
+    /** Similarity (0..1) of the spoken text to one dish: the strongest of several strategies. */
+    private static double scoreFood(String target, Food food) {
+        String candidateRaw = food.getFname();
+        String candidate = normalizeText(candidateRaw);
+        if (candidate.isBlank()) {
+            candidate = candidateRaw.toLowerCase(Locale.ROOT).trim();
+        }
+
+        // 1. Exact
+        if (candidate.equals(target)) return 1.0;
+
+        double score = 0.0;
+
+        // 2. Substring (very short fragments like "a", "to" are inside almost every name — ignore them)
+        if (target.length() >= 3 && (target.contains(candidate) || candidate.contains(target))) {
+            double ratio = (double) Math.min(target.length(), candidate.length()) / Math.max(target.length(), candidate.length());
+            score = Math.max(score, Math.max(ratio, 0.85));
+        }
+
+        // 3. Token overlap (e.g. "margherita" in "woodfired margherita sourdough")
+        String[] targetTokens = target.split("\\s+");
+        String[] candidateTokens = candidate.split("\\s+");
+        int commonTokens = 0;
+        for (String tt : targetTokens) {
+            if (tt.length() < 3) continue;
+            for (String ct : candidateTokens) {
+                if (ct.length() < 3) continue;
+                if (ct.equals(tt) || ct.startsWith(tt) || tt.startsWith(ct)) {
+                    commonTokens++;
+                    break;
+                }
+            }
+        }
+        if (commonTokens > 0) {
+            score = Math.max(score, Math.min(1.0, 0.70 + (0.15 * commonTokens)));
+        }
+
+        // 4. Category word only (e.g. "pizza"): too vague to pick a dish, kept below MIN_CONFIDENCE
+        if (food.getCategory() != null && !food.getCategory().isBlank()) {
+            String cat = normalizeText(food.getCategory());
+            if (!cat.isBlank() && target.contains(cat)) {
+                score = Math.max(score, 0.65);
+            }
+        }
+
+        // 5. Levenshtein similarity (spelling/mishearing tolerance)
+        int maxLen = Math.max(target.length(), candidate.length());
+        if (maxLen > 0) {
+            int dist = LEVENSHTEIN.apply(target, candidate);
+            score = Math.max(score, 1.0 - ((double) dist / maxLen));
+        }
+
+        return score;
     }
 }

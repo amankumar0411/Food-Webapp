@@ -1,55 +1,32 @@
 import React, { useState, useEffect, useRef } from 'react';
+import BrandLogo from '../../common/BrandLogo';
 import axiosInstance from '../../../api/axiosInstance';
 import toast from 'react-hot-toast';
+import { useLocation } from 'react-router-dom';
+import { requireLogin } from '../../common/authGuard';
+import useVoiceRecognition from '../../common/useVoiceRecognition';
+
+const FALLBACK_DISH_IMAGE = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80";
 
 function DesktopQuickOrderContent({
   navigate,
   refreshCart
 }) {
-  const [isListening, setIsListening] = useState(false);
+  const location = useLocation();
   const [isProcessing, setIsProcessing] = useState(false);
   const [autoConfirmProgress, setAutoConfirmProgress] = useState(100);
   const [autoConfirmCanceled, setAutoConfirmCanceled] = useState(false);
   const [isAutoConfirmActive, setIsAutoConfirmActive] = useState(false);
-  const [transcript, setTranscript] = useState("1 Artisanal Pepperoni Pizza with stuffed crust");
-  const [confidence, setConfidence] = useState("98.4%");
+  const [transcript, setTranscript] = useState("");
   const [isEditingTranscript, setIsEditingTranscript] = useState(false);
   const [editedTranscript, setEditedTranscript] = useState("");
   
-  const [matchedItem, setMatchedItem] = useState({
-    fid: "F101",
-    fname: "Artisanal Pepperoni Pizza",
-    subtitle: "Crust & Co. Pizzeria • 11.5 inch medium",
-    customization: "Customizing: Stuffed Crust Cheese Burst",
-    qty: 1,
-    unitPrice: 399.0,
-    totalPrice: 399.0,
-    originalPrice: 499.0,
-    discountBadge: "20% OFF",
-    veg: false,
-    image: "https://lh3.googleusercontent.com/aida/AEtjO1Ui_cOF5_kyu5jYWSYHLw0VHAGEQm019f7ZqZeJQhX9QF7PwcyobJB-LsMa7UqbXRvQ7qLgvE8vnRCeVV_bxErTPL1lL7_sAUmwze8qAMMwR79uGtOyjLELrsBqidP4n32kCmvoBDRoTNOckfcaew9_gBXu2O7p5vU6hOS0IvXjceDBq5tHYeyQqsKN67rxW_mw9ok56OwazEoqS3Lq8W8zeCVJ8EdNzofatZQnldM1zMBV7RcdDZQwPa4"
-  });
-
-  const recognitionRef = useRef(null);
-  const transcriptRef = useRef(transcript);
-  useEffect(() => {
-    transcriptRef.current = transcript;
-  }, [transcript]);
-
-  // Extract current user from storage
-  const rawAuth = localStorage.getItem("user");
-  let currentUser = "aman";
-  if (rawAuth) {
-    try {
-      const parsed = rawAuth.startsWith("{") ? JSON.parse(rawAuth) : null;
-      currentUser = parsed?.username || rawAuth;
-    } catch (e) {
-      currentUser = rawAuth;
-    }
-  }
-
-  // Derived orb state: 'Listening' | 'Thinking' | 'Idle'
-  const orbState = isProcessing ? 'Thinking' : isListening ? 'Listening' : 'Idle';
+  // Items the server really matched and added to the cart for the last voice order (empty until then)
+  const [matchedItems, setMatchedItems] = useState([]);
+  const matchedItem = matchedItems[0];
+  const matchedQty = matchedItems.reduce((sum, i) => sum + (Number(i.qty) || 1), 0);
+  const matchedTotal = matchedItems.reduce((sum, i) => sum + (Number(i.totalPrice) || 0), 0);
+  const submittingRef = useRef(false); // blocks a second order while one is still being processed
 
   // Core Voice Order Handler - Connects to Spring Boot backend
   const submitVoiceOrder = (text) => {
@@ -57,47 +34,33 @@ function DesktopQuickOrderContent({
       toast.error("Please say or type a dish craving.");
       return;
     }
+    if (!requireLogin(navigate, location, 'Please sign in to place a voice order')) return;
 
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch (e) {}
-    }
-    setIsListening(false);
+    if (submittingRef.current) return; // already processing an order
+    submittingRef.current = true;
     setIsProcessing(true);
     setTranscript(text);
 
     toast.loading("Finding matches in kitchen menu...", { id: 'voice-order' });
 
-    axiosInstance.post("/api/voice-order/text", {
-      transcript: text,
-      uname: currentUser
-    })
+    // The server takes the user from the login token, so only the words are sent
+    axiosInstance.post("/api/voice-order/text", { transcript: text })
     .then((res) => {
       setIsProcessing(false);
       toast.dismiss('voice-order');
       if (res.data?.matchedItems && res.data.matchedItems.length > 0) {
-        const item = res.data.matchedItems[0];
-        setMatchedItem({
-          fid: item.fid || "F101",
-          fname: item.fname || text,
-          subtitle: "Crust & Co. Pizzeria • Freshly Prepared",
-          customization: item.customization || "Customizing: Chef Special Seasoning",
-          qty: item.qty || 1,
-          unitPrice: item.unitPrice || 399.0,
-          totalPrice: item.totalPrice || (item.unitPrice ? item.unitPrice * (item.qty || 1) : 399.0),
-          originalPrice: (item.totalPrice ? item.totalPrice + 100 : 499.0),
-          discountBadge: "20% OFF",
-          veg: item.veg !== undefined ? item.veg : false,
-          image: item.image || "https://lh3.googleusercontent.com/aida/AEtjO1Ui_cOF5_kyu5jYWSYHLw0VHAGEQm019f7ZqZeJQhX9QF7PwcyobJB-LsMa7UqbXRvQ7qLgvE8vnRCeVV_bxErTPL1lL7_sAUmwze8qAMMwR79uGtOyjLELrsBqidP4n32kCmvoBDRoTNOckfcaew9_gBXu2O7p5vU6hOS0IvXjceDBq5tHYeyQqsKN67rxW_mw9ok56OwazEoqS3Lq8W8zeCVJ8EdNzofatZQnldM1zMBV7RcdDZQwPa4"
-        });
-        toast.success(`Matched: ${item.fname}! Added to cart 🌿`);
+        const matched = res.data.matchedItems;
+        setMatchedItems(matched);
+        const extra = matched.length > 1 ? ` +${matched.length - 1} more` : '';
+        toast.success(`Added ${matched[0].fname}${extra} to your cart 🌿`);
         if (refreshCart) refreshCart();
         setAutoConfirmCanceled(false);
         setAutoConfirmProgress(100);
         setIsAutoConfirmActive(true);
       } else {
-        toast.error("Could not match dish in menu. Try saying Margherita, Pepperoni, or Biryani.");
+        setMatchedItems([]);
+        setIsAutoConfirmActive(false);
+        toast.error("Could not match a dish. Please say the dish name, e.g. Margherita Pizza or Chicken Biryani.");
       }
     })
     .catch((err) => {
@@ -105,141 +68,36 @@ function DesktopQuickOrderContent({
       toast.dismiss('voice-order');
       console.error("Voice order error:", err);
       toast.error("Could not process voice order. Please try again.");
+    })
+    .finally(() => {
+      submittingRef.current = false;
     });
   };
 
-  // Helper to start fresh speech recognition
+  // Speech recognition: see useVoiceRecognition for the guarantees (one submit per sentence, only real words)
+  const voice = useVoiceRecognition({
+    onStart: () => setTranscript("Listening... Speak your order now 🎙️"),
+    onInterim: (text) => setTranscript(text),
+    onFinal: (text) => submitVoiceOrder(text),
+    onEnd: () => setTranscript(prev => (prev.startsWith("Listening...") ? "" : prev)),
+  });
+  const isListening = voice.isListening;
+  // Derived orb state: 'Listening' | 'Thinking' | 'Idle'
+  const orbState = isProcessing ? 'Thinking' : isListening ? 'Listening' : 'Idle';
+
   const startListening = async () => {
-    if (isProcessing) return;
-
-    // Stop any existing instance
-    if (recognitionRef.current) {
-      try { recognitionRef.current.stop(); } catch (e) {}
-    }
-
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      toast("Voice recognition not supported in this browser. Use 'Edit text' to enter your craving!");
-      handleEditTextClick();
-      return;
-    }
-
-    // Request microphone permission first so browser prompt appears reliably
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-      try {
-        await navigator.mediaDevices.getUserMedia({ audio: true });
-      } catch (err) {
-        console.warn("Microphone access prompt error:", err);
-        if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-          toast.error("Microphone permission was denied. Please allow microphone access in your browser bar.");
-          return;
-        }
-      }
-    }
-
-    try {
-      const recognition = new SpeechRecognition();
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.maxAlternatives = 1;
-      // Default to user browser language if English, otherwise fallback
-      recognition.lang = (navigator.language && navigator.language.startsWith('en')) ? navigator.language : 'en-US';
-
-      recognition.onstart = () => {
-        setIsListening(true);
-        setTranscript("Listening... Speak your order now 🎙️");
-        toast("Listening... Speak your craving now 🎙️", { id: 'voice-active' });
-      };
-
-      recognition.onresult = (event) => {
-        let interim = '';
-        let final = '';
-        let latestConfidence = null;
-
-        for (let i = 0; i < event.results.length; i++) {
-          const res = event.results[i];
-          if (res.isFinal) {
-            final += res[0].transcript + ' ';
-          } else {
-            interim += res[0].transcript;
-          }
-          if (res[0].confidence > 0) {
-            latestConfidence = res[0].confidence;
-          }
-        }
-
-        const fullText = (final + interim).trim();
-        if (fullText) {
-          setTranscript(fullText);
-          if (latestConfidence) {
-            setConfidence(`${Math.round(latestConfidence * 100)}% Confidence`);
-          } else {
-            setConfidence("98% Confidence");
-          }
-        }
-      };
-
-      recognition.onerror = (event) => {
-        console.warn("Speech recognition error:", event.error);
-        setIsListening(false);
-        if (event.error === 'not-allowed' || event.error === 'permission-denied') {
-          toast.error("Microphone permission denied. Please allow microphone access in your browser bar.");
-        } else if (event.error === 'no-speech') {
-          toast("No speech detected. Speak closer to your microphone or click Edit text.", { id: 'no-speech' });
-        } else if (event.error === 'network') {
-          toast.error("Speech service network error. Try again or click Edit text to order.");
-        }
-      };
-
-      recognition.onend = () => {
-        setIsListening(false);
-        const current = transcriptRef.current;
-        if (current && !current.startsWith("Listening...") && current.trim().length > 2) {
-          // Auto-submit recognized craving when user stops speaking!
-          submitVoiceOrder(current.trim());
-        }
-      };
-
-      recognitionRef.current = recognition;
-      recognition.start();
-    } catch (e) {
-      console.warn("Recognition start error:", e);
-      toast.error("Could not start microphone. Click 'Edit text' to enter craving.");
-      handleEditTextClick();
-    }
-  };
-
-  const stopListeningAndSubmit = () => {
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch (e) {}
-    }
-    setIsListening(false);
-    const current = transcriptRef.current;
-    if (current && !current.startsWith("Listening...")) {
-      submitVoiceOrder(current);
-    } else {
-      submitVoiceOrder("1 Artisanal Pepperoni Pizza with stuffed crust");
-    }
+    if (isProcessing || isListening) return;
+    if (!requireLogin(navigate, location, 'Please sign in to place a voice order')) return;
+    await voice.start();
   };
 
   const toggleVoiceInteraction = () => {
     if (isListening) {
-      stopListeningAndSubmit();
+      voice.stop(); // the recognizer hands over what it heard, then the order is submitted once
     } else {
       startListening();
     }
   };
-
-  // Clean up any ongoing recognition on unmount
-  useEffect(() => {
-    return () => {
-      if (recognitionRef.current) {
-        try { recognitionRef.current.stop(); } catch (e) {}
-      }
-    };
-  }, []);
 
   // Auto-confirm countdown timer to /billing (only active after an item is matched)
   useEffect(() => {
@@ -414,7 +272,6 @@ function DesktopQuickOrderContent({
               <div className="flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
                   <span className="font-display font-bold uppercase tracking-wider text-botanical-dark">Live Transcript</span>
-                  <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-mono font-semibold">{confidence}</span>
                 </div>
                 <button 
                   className="text-crimson hover:underline text-xs font-medium flex items-center gap-1 cursor-pointer"
@@ -446,7 +303,7 @@ function DesktopQuickOrderContent({
               ) : (
                 /* Verbatim recognized text */
                 <p className="font-serif italic text-base text-botanical-dark leading-relaxed">
-                  “{transcript}”
+                  {transcript ? `“${transcript}”` : "Tap the mic and say what you'd like, e.g. “one margherita pizza”"}
                 </p>
               )}
             </div>
@@ -456,7 +313,15 @@ function DesktopQuickOrderContent({
           {/* RIGHT COLUMN: Real-Time Order Resolution & Predictive Cart (5 Cols)       */}
           {/* ========================================================================= */}
           <section className="col-span-12 lg:col-span-5 space-y-6 h-full flex flex-col" data-purpose="order-resolution-and-suggestions">
-            {/* CARD 1: Confirmed Added Product Card */}
+            {/* Empty state until a voice order is really matched */}
+            {!matchedItem && (
+              <article className="bg-white rounded-3xl border border-dashed border-botanical-border shadow-warm-sm h-full flex flex-col items-center justify-center text-center p-8 space-y-2 min-h-[240px]">
+                <h2 className="font-serif font-bold text-lg text-botanical-dark">Your voice order appears here</h2>
+                <p className="text-xs text-botanical-muted max-w-xs">Say a dish name and it is added to your cart, then you can head to checkout.</p>
+              </article>
+            )}
+            {/* CARD 1: Confirmed Added Product Card — only after a real match */}
+            {matchedItem && (
             <article className="bg-white rounded-3xl border border-botanical-border shadow-warm-md space-y-5 h-full flex flex-col justify-between p-8">
               
               {/* Card Header status */}
@@ -470,7 +335,7 @@ function DesktopQuickOrderContent({
                   <h2 className="font-serif font-bold text-lg text-botanical-dark">Got it! Adding to order...</h2>
                 </div>
                 <span className="px-2.5 py-1 bg-emerald-50 text-emerald-800 rounded-full font-mono text-xs font-semibold border border-emerald-200">
-                  {matchedItem?.qty || 1}x Added
+                  {matchedQty}x Added
                 </span>
               </div>
 
@@ -479,17 +344,17 @@ function DesktopQuickOrderContent({
                 {/* Product Image */}
                 <div className="relative w-24 h-24 rounded-xl overflow-hidden flex-shrink-0 bg-botanical-border/40">
                   <img 
-                    alt={matchedItem?.fname || "Artisanal Pepperoni Pizza"} 
+                    alt={matchedItem.fname} 
                     className="w-full h-full object-cover" 
-                    src={matchedItem?.image || "https://lh3.googleusercontent.com/aida/AEtjO1Ui_cOF5_kyu5jYWSYHLw0VHAGEQm019f7ZqZeJQhX9QF7PwcyobJB-LsMa7UqbXRvQ7qLgvE8vnRCeVV_bxErTPL1lL7_sAUmwze8qAMMwR79uGtOyjLELrsBqidP4n32kCmvoBDRoTNOckfcaew9_gBXu2O7p5vU6hOS0IvXjceDBq5tHYeyQqsKN67rxW_mw9ok56OwazEoqS3Lq8W8zeCVJ8EdNzofatZQnldM1zMBV7RcdDZQwPa4"} 
+                    src={matchedItem.imageUrl || FALLBACK_DISH_IMAGE} 
                     onError={(e) => {
                       e.target.onerror = null;
-                      e.target.src = "https://lh3.googleusercontent.com/aida/AEtjO1Ui_cOF5_kyu5jYWSYHLw0VHAGEQm019f7ZqZeJQhX9QF7PwcyobJB-LsMa7UqbXRvQ7qLgvE8vnRCeVV_bxErTPL1lL7_sAUmwze8qAMMwR79uGtOyjLELrsBqidP4n32kCmvoBDRoTNOckfcaew9_gBXu2O7p5vU6hOS0IvXjceDBq5tHYeyQqsKN67rxW_mw9ok56OwazEoqS3Lq8W8zeCVJ8EdNzofatZQnldM1zMBV7RcdDZQwPa4";
+                      e.target.src = FALLBACK_DISH_IMAGE;
                     }}
                   />
                   <div className="absolute top-1.5 left-1.5 w-4 h-4 bg-white/90 rounded flex items-center justify-center p-0.5 shadow-sm">
                     {/* veg / non-veg mark */}
-                    {matchedItem?.veg ? (
+                    {matchedItem.isVeg ? (
                       <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 block"></span>
                     ) : (
                       <span className="w-2.5 h-2.5 rounded-full bg-crimson block"></span>
@@ -501,17 +366,17 @@ function DesktopQuickOrderContent({
                 <div className="flex-1 min-w-0 flex flex-col justify-between">
                   <div>
                     <h3 className="font-display font-bold text-sm text-botanical-dark truncate">
-                      {matchedItem?.fname || "Artisanal Pepperoni Pizza"}
+                      {matchedItem.fname}
                     </h3>
                     <p className="text-xs text-botanical-muted truncate">
-                      {matchedItem?.subtitle || "Crust & Co. Pizzeria • 11.5 inch medium"}
+                      {matchedItems.length > 1 ? `and ${matchedItems.length - 1} more item(s)` : 'Added to your cart'}
                     </p>
                     <div className="mt-1 flex items-center gap-1.5 text-[11px] font-mono text-botanical-muted">
                       <svg className="w-3 h-3 text-crimson" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path>
                       </svg>
                       <span className="text-botanical-dark font-medium">
-                        {matchedItem?.customization || "Customizing: Stuffed Crust Cheese Burst"}
+                        {matchedItem.qty}× ₹{matchedItem.unitPrice} each
                       </span>
                     </div>
                   </div>
@@ -519,13 +384,7 @@ function DesktopQuickOrderContent({
                   {/* Pricing line */}
                   <div className="flex items-center gap-2 mt-2">
                     <span className="font-mono font-bold text-crimson text-base">
-                      ₹{matchedItem?.totalPrice || matchedItem?.unitPrice || 399}
-                    </span>
-                    <span className="font-mono text-xs text-botanical-muted line-through">
-                      ₹{matchedItem?.originalPrice || 499}
-                    </span>
-                    <span className="text-[10px] font-mono bg-crimson/10 text-crimson px-1.5 py-0.5 rounded font-bold">
-                      {matchedItem?.discountBadge || "20% OFF"}
+                      ₹{matchedTotal}
                     </span>
                   </div>
                 </div>
@@ -579,6 +438,7 @@ function DesktopQuickOrderContent({
                 </button>
               </div>
             </article>
+            )}
           </section>
         </div>
       </main>
@@ -590,12 +450,7 @@ function DesktopQuickOrderContent({
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-12 border-b border-botanical-border">
             {/* Column 1: Brand Lore */}
             <div className="space-y-3">
-              <div className="flex items-center gap-1.5">
-                <span className="font-serif text-2xl font-bold tracking-tight text-crimson" style={{ fontFamily: 'Newsreader, "Playfair Display", serif' }}>
-                  ZAYKA
-                </span>
-                <span className="w-2 h-2 rounded-full bg-crimson inline-block mb-1"></span>
-              </div>
+              <BrandLogo size="md" />
               <p className="text-botanical-muted leading-relaxed">
                 Botanical editorial dining delivered fresh. We curate premier local kitchens, fine roasters, and artisanal patisseries straight to your doorstep across Bengaluru.
               </p>

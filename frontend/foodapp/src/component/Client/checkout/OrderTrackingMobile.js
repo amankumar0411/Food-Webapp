@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import BrandLogo from '../../common/BrandLogo';
 
 function OrderTrackingMobile({
   orderData,
@@ -64,7 +65,8 @@ function OrderTrackingMobile({
           >
             <span className="material-symbols-outlined text-[24px]">arrow_back</span>
           </button>
-          <div className="flex flex-col items-center justify-center flex-1 pr-11">
+          <div className="flex flex-col items-center justify-center flex-1 pr-11 gap-1">
+            <BrandLogo size="sm" />
             <h1 className="font-headline-sm text-headline-sm text-on-surface tracking-tight leading-none">Live Order Tracking</h1>
             <span className="font-label-sm text-[11px] text-on-surface-variant uppercase tracking-wider mt-0.5">{orderId}</span>
           </div>

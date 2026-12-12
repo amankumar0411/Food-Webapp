@@ -1,4 +1,5 @@
 import React from 'react';
+import BrandLogo from '../../common/BrandLogo';
 
 function RegisterDesktop({
   formData,
@@ -15,13 +16,7 @@ function RegisterDesktop({
           {/* Header Section */}
           <div className="text-center mb-8 w-full flex flex-col items-center cursor-pointer" onClick={() => navigate('/')}>
             {/* Official Zayka Logo */}
-            <a aria-label="Zayka Home" className="inline-block mb-7 transition-opacity hover:opacity-85 focus:outline-none" href="/" onClick={(e) => { e.preventDefault(); navigate('/'); }}>
-              <img 
-                alt="ZAYKA" 
-                className="h-8 md:h-9 object-contain mx-auto" 
-                src="https://lh3.googleusercontent.com/aida-public/AB6AXuBlptT0_LN9d2gfHN-qB1hkSb4dRRnvBDsnQrfBwqPVTiuAW95lpduehatWssSfOYu4_-5YJUF_CDdZ8MkNpputWw5FCzavQ6a1wHuKPIZ4lLM6dy-PsxtEJ03xNG9y_FkTwqSHQvWXWF9B-ryknY2mAFDHc3IrqsDC4rUHoL4pfcCWp2DwdoWjKDSVauOWioCpTCrl1Y0DAxlzUI5T9gOYFDFoPv03paS5dysqtbQNsizkVMPvtyFbkdHwCueezUkJng"
-              />
-            </a>
+            <BrandLogo size="lg" className="mb-7" />
             <h1 className="text-3xl md:text-4xl font-normal tracking-tight text-neutral-900 mb-3">
               Create your Zayka account
             </h1>

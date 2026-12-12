@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import BrandLogo from '../../common/BrandLogo';
 
 function CartDesktop({
   cartItems,
@@ -45,7 +46,8 @@ function CartDesktop({
           >
             <span className="material-symbols-outlined text-[24px]">arrow_back</span>
           </button>
-          <div className="flex flex-col items-center justify-center flex-1">
+          <div className="flex flex-col items-center justify-center flex-1 gap-1">
+            <BrandLogo size="sm" />
             <h1 className="font-headline-sm text-headline-sm text-on-surface tracking-tight leading-none">Cart Review</h1>
           </div>
           <div className="w-11"></div>
@@ -166,7 +168,8 @@ function CartDesktop({
                               <span className="font-label-md text-label-md text-primary font-bold mt-1.5">₹{unitPrice}.00</span>
                             </div>
                           </div>
-                          <div className="flex items-center space-x-3 bg-surface px-3 py-1.5 rounded shadow-sm shrink-0 ml-4">
+                          <div className="flex flex-col items-end gap-2 shrink-0 ml-4">
+                          <div className="flex items-center space-x-3 bg-surface px-3 py-1.5 rounded shadow-sm">
                             <button 
                               className="w-7 h-7 flex items-center justify-center font-label-md text-charcoal-ink hover:text-primary transition-colors cursor-pointer"
                               onClick={() => onUpdateQty(index, -1)}
@@ -178,6 +181,16 @@ function CartDesktop({
                               onClick={() => onUpdateQty(index, 1)}
                               type="button"
                             >+</button>
+                          </div>
+                          <button
+                            aria-label={`Remove ${item.fname || item.FNAME || 'item'} from cart`}
+                            className="flex items-center gap-1 text-error text-xs font-semibold hover:underline cursor-pointer"
+                            onClick={() => onRemoveItem(index, item.oid || item.OID)}
+                            type="button"
+                          >
+                            <span className="material-symbols-outlined text-[16px]">delete</span>
+                            Remove
+                          </button>
                           </div>
                         </div>
                       );

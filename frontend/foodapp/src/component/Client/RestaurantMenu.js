@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { BrandBar } from '../common/BrandLogo';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import toast from 'react-hot-toast';
 import FoodMenuSkeleton from '../common/FoodMenuSkeleton';
+import { requireLogin } from '../common/authGuard';
 
 export default function RestaurantMenu() {
   const { restaurantId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [restaurant, setRestaurant] = useState(null);
   const [dishes, setDishes] = useState([]);
@@ -81,11 +84,7 @@ export default function RestaurantMenu() {
   }, [restaurantId, currentUser]);
 
   const handleAddToCart = async (item) => {
-    if (!currentUser) {
-      toast.error("Please sign in to order from this restaurant");
-      navigate('/login');
-      return;
-    }
+    if (!requireLogin(navigate, location, 'Please sign in to order from this restaurant')) return;
 
     const toastId = toast.loading(`Adding ${item.fname}...`);
     try {
@@ -113,6 +112,7 @@ export default function RestaurantMenu() {
 
   return (
     <div className="w-full min-h-screen bg-surface-container-low font-body-md text-on-surface antialiased pt-6 pb-24">
+      <BrandBar className="-mt-6 mb-6" />
       {/* Breadcrumb & Navigation */}
       <div className="max-w-[1440px] mx-auto px-4 lg:px-12 mb-6">
         <div className="flex items-center gap-2 text-xs font-label-md text-on-surface-variant uppercase tracking-wider mb-3">

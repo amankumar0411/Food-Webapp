@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import BrandLogo from '../../common/BrandLogo';
 
 function CartMobile({
   cartItems,
@@ -44,7 +45,8 @@ function CartMobile({
           >
             <span className="material-symbols-outlined text-[24px]">arrow_back</span>
           </button>
-          <div className="flex flex-col items-center justify-center flex-1 pr-11">
+          <div className="flex flex-col items-center justify-center flex-1 pr-11 gap-1">
+            <BrandLogo size="sm" />
             <h1 className="font-headline-sm text-headline-sm text-on-surface tracking-tight leading-none">Cart Review</h1>
           </div>
         </div>
@@ -100,10 +102,10 @@ function CartMobile({
                 const linePrice = unitPrice * qty;
                 const imageSrc = item.image || item.imgUrl || (
                   index === 0 
-                    ? "https://lh3.googleusercontent.com/aida/AEtjO1Xjjm4_ZVVqauAS7mcQM4PLiAulZzogk040b5i_Un70iDimkklimkLWu2Y54_4Xc8irxT8jOH3zqAzXsbOvxer0qNLtCIsbku-fOIZtVTpdDAaZUd9aRtkGr4cA_hBjeYA0zQLJEZNIYCR7q8rWRWtrMWtDsBgoMW4xci-mT13yiUxFkSE0JwoNUvZfj2vo8ie4TEWzouUqWZFBmokJUtEpL3Z2HUjlrcM7lXVXF_T9qS7Hu1Y1_rYIq6I"
+                    ? "https://images.unsplash.com/photo-1604382355076-af4b0eb60143?auto=format&fit=crop&w=600&q=80"
                     : index === 1
-                    ? "https://lh3.googleusercontent.com/aida/AEtjO1V-_y0s5klUGPhsCnJZt6llTDZKMvMDxxgR5S4TexJFNrzpEb4BGJF6pdIyw_KwqdEB96-dUJUP0Ph6CoGfqSPp7dUfetEXE6VGPuY5H0bC_g_2B1Bs07RE3mjDZwO0HzRCTaQBVOxKYw47UsrUHfJ6GaztY75KRwcUeZQHg0l0IrX2jCB_MmsdeVZOmpMg70l_SKSSJVh6LQnDkvldVlOpDXGl-UA1KeLRnp1tT_YedPk883C-xHC0IAk"
-                    : "https://lh3.googleusercontent.com/aida/AEtjO1VCl1Tj2rbSwfnrLsN0BocsQ9nCNJnxrTojifnqdTZlmy5tSV6nkay8e1zpe-UsZM4Sw_n-OlzD-UohGbL615NA-dKfPDo6FjQH9lBHvl-cBmxOQS3jv1mHP-62sBN68mpo21tdcpXC6BDtMNQZWCm9220dAfDCnCoDJkoVUbsO_eVoQQ8gQd1Alc_gqJGEu1Lx1fTD1eERU9R7NF1m0_fxW_cNfRzbNoi5G7qIngE3zwBbl0zn0UNqFCc"
+                    ? "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80"
+                    : "https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=600&q=80"
                 );
                 const subtitle = item.subtext || (
                   index === 0 ? "Medium • Stuffed Crust Cheese Burst" :
@@ -130,7 +132,8 @@ function CartMobile({
                         </span>
                       </div>
                     </div>
-                    <div className="bg-surface-container-high rounded-full px-2.5 py-1 flex items-center space-x-2 shrink-0 ml-2">
+                    <div className="flex flex-col items-end gap-1.5 shrink-0 ml-2">
+                    <div className="bg-surface-container-high rounded-full px-2.5 py-1 flex items-center space-x-2">
                       <button 
                         className="w-6 h-6 flex items-center justify-center text-charcoal-ink hover:text-primary active:scale-95 transition-transform cursor-pointer" 
                         onClick={() => onUpdateQty(index, -1)} 
@@ -148,6 +151,16 @@ function CartMobile({
                       >
                         <span className="material-symbols-outlined text-[16px]">add</span>
                       </button>
+                    </div>
+                    <button
+                      aria-label={`Remove ${item.fname || item.FNAME || 'item'} from cart`}
+                      className="flex items-center gap-1 px-2 py-1 rounded-full text-error text-[11px] font-semibold hover:bg-error/10 active:scale-95 transition cursor-pointer"
+                      onClick={() => onRemoveItem(index, item.oid || item.OID)}
+                      type="button"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">delete</span>
+                      Remove
+                    </button>
                     </div>
                   </div>
                 );

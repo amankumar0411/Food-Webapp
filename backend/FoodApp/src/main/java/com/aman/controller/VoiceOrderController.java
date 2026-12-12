@@ -18,8 +18,8 @@ public class VoiceOrderController {
 
     /**
      * SECURITY: the cart owner comes only from the verified JWT. A client-supplied "uname"
-     * is ignored, otherwise anyone could add items to another user's cart. Anonymous
-     * callers (text endpoint only) fall through to the shared "guest" cart.
+     * is ignored, otherwise anyone could add items to another user's cart. These endpoints
+     * require login (SecurityConfig), so the caller is always known.
      */
     private String callerOrNull() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();

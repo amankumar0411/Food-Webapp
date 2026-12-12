@@ -1,4 +1,5 @@
 import React from 'react';
+import BrandLogo from '../../common/BrandLogo';
 
 function DesktopFoodContent({
   favorites,
@@ -31,7 +32,7 @@ function DesktopFoodContent({
               <div className="pt-2 flex flex-wrap items-center gap-4">
                 <button 
                   className="px-6 py-3 bg-crimson hover:bg-crimson-dark text-white rounded-xl text-xs font-bold uppercase tracking-widest transition-transform hover:-translate-y-0.5 shadow-md cursor-pointer"
-                  onClick={() => navigate('/foodlistclient')}
+                  onClick={() => document.getElementById('top-rated-restaurants')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
                 >
                   Order Now →
                 </button>
@@ -134,14 +135,11 @@ function DesktopFoodContent({
 
         {/* BEGIN: TopRatedRestaurants */}
         <section className="space-y-6 pt-4">
-          <div className="flex items-center justify-between">
+          <div id="top-rated-restaurants" className="flex items-center justify-between scroll-mt-24">
             <div>
               <h2 className="text-2xl font-bold tracking-tight text-ink font-serif">Top rated near you</h2>
               <p className="text-xs text-ink-muted uppercase tracking-wider mt-1">Curated dining partners around Indiranagar</p>
             </div>
-            <a className="text-xs font-bold uppercase tracking-wider text-crimson hover:text-crimson-dark flex items-center gap-1 cursor-pointer" href="/foodlistclient" onClick={(e) => { e.preventDefault(); navigate('/foodlistclient'); }}>
-              See all restaurants →
-            </a>
           </div>
           {/* Restaurant Cards Grid: 4 Columns on Desktop */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -387,10 +385,7 @@ function DesktopFoodContent({
           <div className="grid grid-cols-1 md:grid-cols-5 gap-10">
             {/* Column 1: Brand Philosophy */}
             <div className="md:col-span-2 space-y-4">
-              <a className="inline-flex items-center gap-2" href="/" onClick={(e) => { e.preventDefault(); navigate('/'); }}>
-                <span className="text-2xl font-bold tracking-tighter uppercase font-serif text-crimson">ZAYKA</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-crimson mb-1"></span>
-              </a>
+              <BrandLogo size="md" />
               <p className="text-xs text-ink-soft max-w-sm leading-relaxed">
                 Botanical editorial dining delivered fresh. We curate premier local kitchens, fine roasters, and artisanal patisseries straight to your doorstep across Bengaluru.
               </p>

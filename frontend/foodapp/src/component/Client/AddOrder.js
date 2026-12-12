@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axiosInstance from '../../api/axiosInstance';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -39,74 +39,14 @@ function AddOrder() {
             }));
             setCartItems(initializedCart);
           } else {
-            // Default sample items if user's DB cart is empty so the rich mockups can be explored
-            setCartItems([
-              {
-                oid: 'demo-1',
-                fid: '1',
-                fname: 'Artisanal Pepperoni Pizza',
-                subtext: 'Medium • Stuffed Crust Cheese Burst',
-                fprice: 399,
-                currentQty: 1,
-                image: 'https://lh3.googleusercontent.com/aida/AEtjO1Xjjm4_ZVVqauAS7mcQM4PLiAulZzogk040b5i_Un70iDimkklimkLWu2Y54_4Xc8irxT8jOH3zqAzXsbOvxer0qNLtCIsbku-fOIZtVTpdDAaZUd9aRtkGr4cA_hBjeYA0zQLJEZNIYCR7q8rWRWtrMWtDsBgoMW4xci-mT13yiUxFkSE0JwoNUvZfj2vo8ie4TEWzouUqWZFBmokJUtEpL3Z2HUjlrcM7lXVXF_T9qS7Hu1Y1_rYIq6I',
-                isVeg: false
-              },
-              {
-                oid: 'demo-2',
-                fid: '2',
-                fname: 'Smoky BBQ Burger',
-                subtext: 'Woodfired Brioche • Double Glaze',
-                fprice: 249,
-                currentQty: 1,
-                image: 'https://lh3.googleusercontent.com/aida/AEtjO1V-_y0s5klUGPhsCnJZt6llTDZKMvMDxxgR5S4TexJFNrzpEb4BGJF6pdIyw_KwqdEB96-dUJUP0Ph6CoGfqSPp7dUfetEXE6VGPuY5H0bC_g_2B1Bs07RE3mjDZwO0HzRCTaQBVOxKYw47UsrUHfJ6GaztY75KRwcUeZQHg0l0IrX2jCB_MmsdeVZOmpMg70l_SKSSJVh6LQnDkvldVlOpDXGl-UA1KeLRnp1tT_YedPk883C-xHC0IAk',
-                isVeg: false
-              },
-              {
-                oid: 'demo-3',
-                fid: '3',
-                fname: 'Belgian Dark Lava Cake',
-                subtext: 'Warm Molten • Wild Berries',
-                fprice: 189,
-                currentQty: 1,
-                image: 'https://lh3.googleusercontent.com/aida/AEtjO1VCl1Tj2rbSwfnrLsN0BocsQ9nCNJnxrTojifnqdTZlmy5tSV6nkay8e1zpe-UsZM4Sw_n-OlzD-UohGbL615NA-dKfPDo6FjQH9lBHvl-cBmxOQS3jv1mHP-62sBN68mpo21tdcpXC6BDtMNQZWCm9220dAfDCnCoDJkoVUbsO_eVoQQ8gQd1Alc_gqJGEu1Lx1fTD1eERU9R7NF1m0_fxW_cNfRzbNoi5G7qIngE3zwBbl0zn0UNqFCc',
-                isVeg: true
-              }
-            ]);
+            setCartItems([]); // really empty: the page shows its empty-cart state
           }
           setLoading(false);
         })
         .catch(err => {
           console.error("Error fetching cart data:", err);
-          // Fallback to sample items for demo
-          setCartItems([
-            {
-              oid: 'demo-1',
-              fid: '1',
-              fname: 'Artisanal Pepperoni Pizza',
-              subtext: 'Medium • Stuffed Crust Cheese Burst',
-              fprice: 399,
-              currentQty: 1,
-              isVeg: false
-            },
-            {
-              oid: 'demo-2',
-              fid: '2',
-              fname: 'Smoky BBQ Burger',
-              subtext: 'Woodfired Brioche • Double Glaze',
-              fprice: 249,
-              currentQty: 1,
-              isVeg: false
-            },
-            {
-              oid: 'demo-3',
-              fid: '3',
-              fname: 'Belgian Dark Lava Cake',
-              subtext: 'Warm Molten • Wild Berries',
-              fprice: 189,
-              currentQty: 1,
-              isVeg: true
-            }
-          ]);
+          setCartItems([]);
+          toast.error("Could not load your cart. Please refresh and try again.");
           setLoading(false);
         });
     } else {
@@ -135,19 +75,27 @@ function AddOrder() {
     }
   };
 
-  // Remove item from cart
+  // Remove item from cart. The item only disappears once the server confirms the deletion,
+  // so what you see always matches what is really saved.
+  const removingRef = useRef(new Set()); // oids being deleted right now (ignores double taps)
   const handleRemoveItem = async (index, oid) => {
-    if (oid && !String(oid).startsWith('demo')) {
-      try {
+    const item = cartItems[index];
+    const name = item?.fname || item?.FNAME || 'Item';
+    const key = oid || `idx-${index}`;
+    if (removingRef.current.has(key)) return;
+    removingRef.current.add(key);
+    try {
+      if (oid && !String(oid).startsWith('demo')) {
         await axiosInstance.delete(`/orders/delete/${oid}`);
-        toast.success("Item removed from tray");
-      } catch (e) {
-        console.error("Error deleting item:", e);
       }
+      setCartItems(prev => prev.filter((c, i) => (oid ? (c.oid || c.OID) !== oid : i !== index)));
+      toast.success(`${name} removed from your cart`);
+    } catch (e) {
+      console.error("Error deleting item:", e);
+      toast.error(`Could not remove ${name}. Please try again.`);
+    } finally {
+      removingRef.current.delete(key);
     }
-    const updatedCart = [...cartItems];
-    updatedCart.splice(index, 1);
-    setCartItems(updatedCart);
   };
 
   // Add Sommelier Upsell Item to Tray

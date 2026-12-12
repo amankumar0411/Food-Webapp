@@ -1,4 +1,5 @@
 import React from 'react';
+import BrandLogo from '../../common/BrandLogo';
 
 function ProfileMobile({
   displayName,
@@ -27,7 +28,8 @@ function ProfileMobile({
             <span className="material-symbols-outlined text-[20px]">arrow_back</span>
           </button>
           
-          <div className="flex flex-col items-center">
+          <div className="flex flex-col items-center gap-1">
+            <BrandLogo size="sm" />
             <span className="font-headline-sm text-[16px] font-semibold text-on-surface">Profile &amp; Account</span>
           </div>
 
@@ -100,7 +102,7 @@ function ProfileMobile({
             {/* 2. Favorites & Wishlist */}
             <button 
               className="flex items-center justify-between p-3.5 bg-surface-container-lowest rounded-xl border border-surface-dim/50 shadow-sm hover:border-secondary transition-all cursor-pointer text-left w-full" 
-              onClick={() => navigate('/foodlistclient')}
+              onClick={() => navigate('/')}
               type="button"
             >
               <div className="flex items-center gap-3">
@@ -225,7 +227,7 @@ function ProfileMobile({
           </button>
           <button 
             className="flex flex-col items-center justify-center hover:text-primary transition-colors cursor-pointer bg-transparent border-0"
-            onClick={() => navigate('/foodlistclient')}
+            onClick={() => navigate('/')}
             type="button"
           >
             <span className="material-symbols-outlined text-[22px]">search</span>

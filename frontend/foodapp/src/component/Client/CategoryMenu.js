@@ -1,12 +1,15 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { BrandBar } from '../common/BrandLogo';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import toast from 'react-hot-toast';
 import FoodMenuSkeleton from '../common/FoodMenuSkeleton';
+import { requireLogin } from '../common/authGuard';
 
 export default function CategoryMenu() {
   const { categoryId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [dishes, setDishes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -61,11 +64,7 @@ export default function CategoryMenu() {
     : 'Category';
 
   const handleAddToCart = async (item) => {
-    if (!currentUser) {
-      toast.error("Please sign in to add items to your cart");
-      navigate('/login');
-      return;
-    }
+    if (!requireLogin(navigate, location)) return;
 
     const toastId = toast.loading(`Adding ${item.fname}...`);
     try {
@@ -86,6 +85,7 @@ export default function CategoryMenu() {
 
   return (
     <div className="w-full min-h-screen bg-surface-container-low font-body-md text-on-surface antialiased pt-6 pb-24">
+      <BrandBar className="-mt-6 mb-6" />
       {/* Editorial Header / Breadcrumb */}
       <div className="max-w-[1440px] mx-auto px-4 lg:px-12 mb-6">
         <div className="flex items-center gap-2 text-xs font-label-md text-on-surface-variant uppercase tracking-wider mb-2">
